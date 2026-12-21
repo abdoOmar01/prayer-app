@@ -1,0 +1,103 @@
+// These two run setup on import (i18n init, background task definition), so keep them first.
+import { applyLanguage } from '../i18n';
+import { registerBackgroundReschedule } from '../lib/notifications/background';
+
+import { Amiri_400Regular, Amiri_700Bold, useFonts } from '@expo-google-fonts/amiri';
+import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
+import { StatusBar } from 'expo-status-bar';
+import { useEffect, useState } from 'react';
+import { AppState } from 'react-native';
+import { AzanOverlay } from '../components/AzanOverlay';
+import { useT } from '../hooks';
+import { installNotificationHandlers } from '../lib/notifications/handler';
+import { rescheduleAll } from '../lib/notifications/scheduler';
+import { useSettings } from '../store/settings';
+import { useTheme } from '../theme';
+
+function useHydrated() {
+  const [hydrated, setHydrated] = useState(useSettings.persist.hasHydrated());
+  useEffect(() => {
+    if (hydrated) return;
+    return useSettings.persist.onFinishHydration(() => setHydrated(true));
+  }, [hydrated]);
+  return hydrated;
+}
+
+/** Settings that change what gets scheduled; anything else (theme, etc.) is ignored. */
+const SCHEDULE_KEYS = [
+  'location', 'calc', 'alerts', 'voice', 'fajrVoice', 'reminderMinutes', 'preciseAlarms', 'hijriOffset',
+  'ramadan', 'imsakMinutes', 'suhoorAlert', 'trackerPrompt', 'adhkarReminders', 'language',
+] as const;
+
+export default function RootLayout() {
+  const [fontsLoaded] = useFonts({ Amiri_400Regular, Amiri_700Bold });
+  const hydrated = useHydrated();
+  const language = useSettings((s) => s.language);
+  const [languageReady, setLanguageReady] = useState(false);
+  const c = useTheme();
+  const t = useT();
+
+  // Apply the saved language; switching LTR <-> RTL reloads the app.
+  useEffect(() => {
+    if (!hydrated) return;
+    let cancelled = false;
+    void applyLanguage(language).then((reloading) => {
+      if (!reloading && !cancelled) setLanguageReady(true);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hydrated, language]);
+
+  useEffect(() => installNotificationHandlers(), []);
+
+  // Keep the notification schedule in sync with settings and the calendar.
+  useEffect(() => {
+    if (!languageReady) return;
+    void rescheduleAll();
+    void registerBackgroundReschedule();
+    const appState = AppState.addEventListener('change', (s) => s === 'active' && void rescheduleAll());
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const unsubscribe = useSettings.subscribe((next, prev) => {
+      if (!SCHEDULE_KEYS.some((k) => next[k] !== prev[k])) return;
+      clearTimeout(timer);
+      timer = setTimeout(() => void rescheduleAll(), 800);
+    });
+    return () => {
+      appState.remove();
+      unsubscribe();
+      clearTimeout(timer);
+    };
+  }, [languageReady]);
+
+  if (!fontsLoaded || !languageReady) return null;
+
+  const navTheme = c.dark ? DarkTheme : DefaultTheme;
+  return (
+    <ThemeProvider
+      value={{
+        ...navTheme,
+        colors: { ...navTheme.colors, background: c.bg, card: c.card, text: c.text, border: c.border, primary: c.primary },
+      }}
+    >
+      <StatusBar style={c.dark ? 'light' : 'dark'} />
+      <Stack
+        screenOptions={{
+          headerStyle: { backgroundColor: c.bg },
+          headerTintColor: c.primary,
+          headerTitleStyle: { color: c.text },
+          headerShadowVisible: false,
+          contentStyle: { backgroundColor: c.bg },
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="onboarding" options={{ headerShown: false, gestureEnabled: false }} />
+        <Stack.Screen name="location" options={{ title: t('settings.location'), presentation: 'modal' }} />
+        <Stack.Screen name="timetable" options={{ title: t('timetable.title') }} />
+        <Stack.Screen name="adhkar/[category]" options={{ title: t('adhkar.title') }} />
+        <Stack.Screen name="tasbeeh" options={{ title: t('adhkar.tasbeeh') }} />
+      </Stack>
+      <AzanOverlay />
+    </ThemeProvider>
+  );
+}

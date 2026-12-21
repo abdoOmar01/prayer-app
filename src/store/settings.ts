@@ -1,0 +1,117 @@
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import { getLocales } from 'expo-localization';
+import { create } from 'zustand';
+import { createJSONStorage, persist } from 'zustand/middleware';
+import type { CalcSettings, DayEvent, Prayer } from '../lib/types';
+
+export type Language = 'en' | 'ar';
+/** silent = a notification without sound; off = no notification. */
+export type AlertMode = 'azan' | 'beep' | 'silent' | 'off';
+export type ThemePref = 'system' | 'light' | 'dark';
+export type RamadanPref = 'auto' | 'on' | 'off';
+
+export interface SavedLocation {
+  latitude: number;
+  longitude: number;
+  name: string;
+  countryCode: string | null;
+  source: 'gps' | 'manual';
+  updatedAt: number;
+}
+
+export interface SettingsState {
+  onboarded: boolean;
+  language: Language;
+  theme: ThemePref;
+  timeFormat: '12h' | '24h';
+  arabicNumerals: boolean;
+
+  location: SavedLocation | null;
+  calc: CalcSettings;
+
+  /** Alert per prayer; sunrise is off by default and never uses the Azan. */
+  alerts: Record<DayEvent, AlertMode>;
+  /** Id from AZAN_VOICES in src/lib/sounds.ts. */
+  voice: string;
+  /** Use the Fajr recording ("prayer is better than sleep") for Fajr. */
+  fajrVoice: boolean;
+  /** Minutes before each prayer to send a reminder; 0 = off. */
+  reminderMinutes: number;
+  /** Android: use setAlarmClock so OEM battery savers can't delay the Azan. */
+  preciseAlarms: boolean;
+
+  hijriOffset: number;
+  ramadan: RamadanPref;
+  /** Minutes before Fajr for the suhoor (imsak) alert. */
+  imsakMinutes: number;
+  suhoorAlert: boolean;
+
+  /** Ask "did you pray?" when a prayer's time is ending. */
+  trackerPrompt: boolean;
+  adhkarReminders: boolean;
+
+  set: (patch: Partial<Omit<SettingsState, 'set' | 'setAlert' | 'setCalc'>>) => void;
+  setCalc: (patch: Partial<CalcSettings>) => void;
+  setAlert: (event: DayEvent, mode: AlertMode) => void;
+}
+
+const deviceLanguage = (): Language =>
+  getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'en';
+
+export const useSettings = create<SettingsState>()(
+  persist(
+    (set) => ({
+      onboarded: false,
+      language: deviceLanguage(),
+      theme: 'system',
+      timeFormat: '12h',
+      arabicNumerals: false,
+      location: null,
+      calc: {
+        method: 'auto',
+        madhab: 'shafi',
+        highLatRule: 'auto',
+        adjustments: { fajr: 0, sunrise: 0, dhuhr: 0, asr: 0, maghrib: 0, isha: 0 },
+      },
+      alerts: {
+        fajr: 'azan',
+        sunrise: 'off',
+        dhuhr: 'azan',
+        asr: 'azan',
+        maghrib: 'azan',
+        isha: 'azan',
+      },
+      voice: 'voice1',
+      fajrVoice: true,
+      reminderMinutes: 0,
+      preciseAlarms: false,
+      hijriOffset: 0,
+      ramadan: 'auto',
+      imsakMinutes: 10,
+      suhoorAlert: true,
+      trackerPrompt: false,
+      adhkarReminders: false,
+      set: (patch) => set(patch),
+      setCalc: (patch) => set((s) => ({ calc: { ...s.calc, ...patch } })),
+      setAlert: (event, mode) => set((s) => ({ alerts: { ...s.alerts, [event]: mode } })),
+    }),
+    {
+      name: 'settings',
+      version: 1,
+      storage: createJSONStorage(() => AsyncStorage),
+    },
+  ),
+);
+
+/** Resolves once persisted settings are loaded (needed in background tasks). */
+export function settingsReady(): Promise<void> {
+  if (useSettings.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsub = useSettings.persist.onFinishHydration(() => {
+      unsub();
+      resolve();
+    });
+  });
+}
+
+export const isPrayer = (e: DayEvent): e is Prayer => e !== 'sunrise';
