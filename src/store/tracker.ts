@@ -73,3 +73,14 @@ export const missedTotal = (days: Record<string, DayLog>) =>
     (n, log) => n + PRAYERS.filter((p) => log[p] === 'missed').length,
     0,
   );
+
+/** Resolves once the saved tracker log has loaded (needed in the background task). */
+export function trackerReady(): Promise<void> {
+  if (useTracker.persist.hasHydrated()) return Promise.resolve();
+  return new Promise((resolve) => {
+    const unsub = useTracker.persist.onFinishHydration(() => {
+      unsub();
+      resolve();
+    });
+  });
+}

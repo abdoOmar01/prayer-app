@@ -3,10 +3,12 @@ import * as Notifications from 'expo-notifications';
 import { Platform } from 'react-native';
 import i18n from '../../i18n';
 import { useSettings } from '../../store/settings';
+import { trackerReady, useTracker } from '../../store/tracker';
+import type { Prayer } from '../types';
 import { azanSoundFile } from '../sounds';
 import { ensureChannels } from './channels';
 import { azanChannelId } from './channelIds';
-import { planNotifications, type PlannedNotification } from './plan';
+import { planNotifications, trackerPromptId, type PlannedNotification } from './plan';
 
 const SIGNATURE_KEY = 'notif-plan-signature';
 let running: Promise<void> = Promise.resolve();
@@ -38,8 +40,15 @@ async function doReschedule(force: boolean): Promise<void> {
   const perm = await Notifications.getPermissionsAsync();
   if (!perm.granted) return;
   await ensureChannels();
+  await trackerReady();
 
-  const plan = planNotifications(new Date(), s, Platform.OS as 'ios' | 'android', i18n.t.bind(i18n));
+  const plan = planNotifications(
+    new Date(),
+    s,
+    Platform.OS as 'ios' | 'android',
+    i18n.t.bind(i18n),
+    useTracker.getState().days,
+  );
   const signature = JSON.stringify(plan.map((n) => [n.id, n.date.getTime(), n.channelId, n.title, n.alarmClock]));
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const stored = await AsyncStorage.getItem(SIGNATURE_KEY);
@@ -59,6 +68,19 @@ async function doReschedule(force: boolean): Promise<void> {
 export function rescheduleAll(force = false): Promise<void> {
   running = running.then(() => doReschedule(force)).catch((e) => console.warn('reschedule failed', e));
   return running;
+}
+
+/**
+ * Drops the "Did you pray …?" prompt for a prayer that was just marked, both
+ * pending and already shown. The next reschedule leaves it out too.
+ */
+export async function cancelTrackerPrompt(dateKey: string, prayer: Prayer): Promise<void> {
+  if (Platform.OS === 'web') return;
+  const id = trackerPromptId(dateKey, prayer);
+  await Promise.allSettled([
+    Notifications.cancelScheduledNotificationAsync(id),
+    Notifications.dismissNotificationAsync(id),
+  ]);
 }
 
 /** Fires the selected Azan in 10 seconds, to check sound and lock-screen behavior. */

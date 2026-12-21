@@ -1,5 +1,6 @@
 import type { TFunction } from 'i18next';
 import type { SettingsState } from '../../store/settings';
+import type { DayLog } from '../../store/tracker';
 import { calcContextFor, ramadanActive } from '../context';
 import { addDays, getDayTimes } from '../prayerTimes';
 import { BEEP_SOUND, azanSoundFile, hasFajrRecording } from '../sounds';
@@ -37,11 +38,17 @@ const MIN = 60_000;
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayId = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
 
+/** Id of the "Did you pray …?" prompt for a prayer, given the tracker's YYYY-MM-DD key. */
+export const trackerPromptId = (dateKey: string, prayer: Prayer) =>
+  `${dateKey.replace(/-/g, '')}-track-${prayer}`;
+
 export function planNotifications(
   now: Date,
   s: PlanSettings,
   platform: 'ios' | 'android',
   t: TFunction,
+  /** Tracker log keyed by YYYY-MM-DD: prayers already marked get no prompt. */
+  logged: Record<string, DayLog> = {},
 ): PlannedNotification[] {
   if (!s.location) return [];
   const out: PlannedNotification[] = [];
@@ -54,6 +61,7 @@ export function planNotifications(
     const nextDay = getDayTimes(addDays(day, 1), calcContextFor(addDays(day, 1), s)!);
     const friday = day.getDay() === 5;
     const id = dayId(day);
+    const key = `${day.getFullYear()}-${pad(day.getMonth() + 1)}-${pad(day.getDate())}`;
     const name = (e: DayEvent) =>
       t(e === 'dhuhr' && friday ? 'prayers.jumuah' : `prayers.${e}`);
 
@@ -104,8 +112,9 @@ export function planNotifications(
         isha: times.midnight > times.isha ? times.midnight : nextDay.fajr,
       };
       for (const [prayer, end] of Object.entries(ends) as [Prayer, Date][]) {
+        if (logged[key]?.[prayer]) continue;
         const when = new Date(end.getTime() - 20 * MIN);
-        out.push(extra(`${id}-track-${prayer}`, when, 'tracker', prayer,
+        out.push(extra(trackerPromptId(key, prayer), when, 'tracker', prayer,
           t('notif.trackerTitle', { prayer: name(prayer) }),
           t('notif.trackerBody', { prayer: name(prayer) })));
       }

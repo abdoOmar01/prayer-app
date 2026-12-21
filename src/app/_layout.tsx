@@ -16,8 +16,10 @@ import { AppState } from 'react-native';
 import { AzanOverlay } from '../components/AzanOverlay';
 import { useT } from '../hooks';
 import { installNotificationHandlers } from '../lib/notifications/handler';
-import { rescheduleAll } from '../lib/notifications/scheduler';
+import { cancelTrackerPrompt, rescheduleAll } from '../lib/notifications/scheduler';
+import { PRAYERS } from '../lib/types';
 import { useSettings } from '../store/settings';
+import { dateKey, useTracker } from '../store/tracker';
 import { useTheme, useUiFont } from '../theme';
 
 // Show an error screen with a retry button instead of closing the app if a screen throws.
@@ -80,9 +82,25 @@ export default function RootLayout() {
       clearTimeout(timer);
       timer = setTimeout(() => void rescheduleAll(), 800);
     });
+    // Marking a prayer drops its "Did you pray …?" prompt right away; the
+    // reschedule then keeps it out (and brings it back if the mark is cleared).
+    const unsubscribeTracker = useTracker.subscribe((next, prev) => {
+      if (next.days === prev.days) return;
+      const today = new Date();
+      const yesterday = new Date(today);
+      yesterday.setDate(today.getDate() - 1);
+      for (const key of [dateKey(yesterday), dateKey(today)]) {
+        for (const p of PRAYERS) {
+          if (next.days[key]?.[p] && !prev.days[key]?.[p]) void cancelTrackerPrompt(key, p);
+        }
+      }
+      clearTimeout(timer);
+      timer = setTimeout(() => void rescheduleAll(), 800);
+    });
     return () => {
       appState.remove();
       unsubscribe();
+      unsubscribeTracker();
       clearTimeout(timer);
     };
   }, [languageReady]);
