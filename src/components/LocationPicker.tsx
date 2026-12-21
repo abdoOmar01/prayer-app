@@ -3,13 +3,14 @@ import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
 import { useT } from '../hooks';
 import { getGpsLocation, searchCity } from '../lib/location';
 import type { SavedLocation } from '../store/settings';
-import { useTheme } from '../theme';
+import { useTheme, useUiFont } from '../theme';
 import { Button, T } from './ui';
 
 /** Shared by onboarding and settings: GPS button + city search. */
 export function LocationPicker({ onPicked }: { onPicked: (loc: SavedLocation) => void }) {
   const t = useT();
   const c = useTheme();
+  const font = useUiFont();
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<'gps' | 'search' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -62,7 +63,7 @@ export function LocationPicker({ onPicked }: { onPicked: (loc: SavedLocation) =>
           placeholderTextColor={c.muted}
           returnKeyType="search"
           onSubmitEditing={search}
-          style={[styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.card }]}
+          style={[styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.card }, font()]}
         />
         <Button title="" icon="search" onPress={search} disabled={!!busy || !query.trim()} style={{ paddingHorizontal: 16 }} />
       </View>

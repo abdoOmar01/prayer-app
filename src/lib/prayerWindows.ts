@@ -117,3 +117,30 @@ export function splitDuration(ms: number) {
     seconds: total % 60,
   };
 }
+
+/** The ring turns amber when less than this is left of the current prayer's time. */
+const ENDING_SOON_MS = 15 * MIN;
+
+export type RingInfo = {
+  /** What the ring counts down to, and how full it is (0..1). */
+  target: Date;
+  progress: number;
+} & (
+  | { kind: 'current'; window: PrayerWindow; endingSoon: boolean }
+  /** No prayer is current (sunrise to Dhuhr), so the ring shows the next one. */
+  | { kind: 'next'; endingSoon: false }
+);
+
+/** What the main ring on the Today screen shows. */
+export function ringInfo({ now, current, next, progress }: PrayerStatus): RingInfo {
+  if (!current) return { kind: 'next', target: next.time, progress, endingSoon: false };
+  const left = current.end.getTime() - now.getTime();
+  const span = current.end.getTime() - current.start.getTime();
+  return {
+    kind: 'current',
+    window: current,
+    target: current.end,
+    progress: Math.min(1, Math.max(0, 1 - left / span)),
+    endingSoon: left <= ENDING_SOON_MS,
+  };
+}

@@ -1,11 +1,6 @@
 #!/usr/bin/env node
-/**
- * Generates the notification chime (beep.wav) and PLACEHOLDER Azan files made of
- * soft tones, so the app builds before real recordings are added with
- * scripts/prepare-azan.mjs. Needs ffmpeg for the mp3 versions.
- */
-import { execFileSync } from 'node:child_process';
-import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
+/** Generates the notification chime (assets/sounds/beep.wav). */
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -37,19 +32,6 @@ function render(notes) {
   return Buffer.concat([h, data]);
 }
 
-const write = (name, buf) => { writeFileSync(join(outDir, name), buf); console.log('wrote', name); };
-const toMp3 = (wav, mp3) =>
-  execFileSync('ffmpeg', ['-hide_banner', '-loglevel', 'error', '-y', '-i', join(outDir, wav), '-b:a', '64k', join(outDir, mp3)]);
-
 // Two-note chime for "beep" alerts and reminders.
-write('beep.wav', render([[880, 0.35], [659.25, 0.9]]));
-
-// Placeholder "Azan": a slow descending phrase, repeated.
-const phrase = [[587.33, 1.2], [659.25, 0.8], [587.33, 0.8], [523.25, 1.6], [0, 0.6]];
-const long = Array(5).fill(phrase).flat();
-for (const name of ['azan_voice1', 'azan_voice1_fajr']) {
-  write(`${name}_ios.wav`, render(long.slice(0, 20)));
-  write(`${name}_tmp.wav`, render(long));
-  toMp3(`${name}_tmp.wav`, `${name}.mp3`);
-}
-for (const f of ['azan_voice1_tmp.wav', 'azan_voice1_fajr_tmp.wav']) rmSync(join(outDir, f));
+writeFileSync(join(outDir, 'beep.wav'), render([[880, 0.35], [659.25, 0.9]]));
+console.log('wrote beep.wav');

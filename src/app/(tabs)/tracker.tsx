@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { MARK_ICON } from '../../components/PrayerRow';
 import { Button, Card, Screen, SectionTitle, T } from '../../components/ui';
 import { useNow, useT } from '../../hooks';
-import { formatGregorian, num } from '../../lib/format';
+import { formatGregorian, formatPercent, num } from '../../lib/format';
 import { PRAYERS } from '../../lib/types';
 import { currentStreak, dateKey, missedTotal, prayedCount, useTracker, type PrayerMark } from '../../store/tracker';
 import { useSettings } from '../../store/settings';
@@ -33,8 +33,11 @@ export default function TrackerScreen() {
     });
   const week = lastDays(7);
   const month = lastDays(30);
+  /** Share of prayers prayed, or a dash before anything has been logged. */
   const pct = (list: Date[]) =>
-    Math.round((list.reduce((n, d) => n + prayedCount(days[dateKey(d)]), 0) / (list.length * 5)) * 100);
+    list.some((d) => Object.keys(days[dateKey(d)] ?? {}).length > 0)
+      ? formatPercent(Math.round((list.reduce((n, d) => n + prayedCount(days[dateKey(d)]), 0) / (list.length * 5)) * 100))
+      : '—';
   const streak = currentStreak(days, now);
   const owed = Math.max(0, missedTotal(days) - qadaDone);
 
@@ -75,19 +78,19 @@ export default function TrackerScreen() {
       <View style={styles.stats}>
         <Card style={styles.stat}>
           <T size={28} weight="700" style={{ color: c.accent }}>
-            {num(streak)}
+            {streak ? num(streak) : '—'}
           </T>
           <T muted size={13}>{t('tracker.streak')}</T>
         </Card>
         <Card style={styles.stat}>
           <T size={28} weight="700" style={{ color: c.primary }}>
-            {num(pct(week))}%
+            {pct(week)}
           </T>
           <T muted size={13}>{t('tracker.last7')}</T>
         </Card>
         <Card style={styles.stat}>
           <T size={28} weight="700" style={{ color: c.primary }}>
-            {num(pct(month))}%
+            {pct(month)}
           </T>
           <T muted size={13}>{t('tracker.last30')}</T>
         </Card>
@@ -126,7 +129,7 @@ export default function TrackerScreen() {
       <SectionTitle>{t('tracker.qada')}</SectionTitle>
       <Card style={{ flexDirection: 'row', alignItems: 'center', gap: 12 }}>
         <T style={{ flex: 1 }} weight="600">
-          {t('tracker.qadaOwed', { n: num(owed) })}
+          {owed ? t('tracker.qadaOwed', { n: num(owed) }) : t('tracker.qadaNone')}
         </T>
         <Button
           title={t('tracker.qadaDone')}

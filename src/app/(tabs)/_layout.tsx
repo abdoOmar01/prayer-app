@@ -4,7 +4,7 @@ import { Tabs } from 'expo-router/js-tabs';
 import type { IconName } from '../../components/ui';
 import { useT } from '../../hooks';
 import { useSettings } from '../../store/settings';
-import { useTheme } from '../../theme';
+import { useTheme, useUiFont } from '../../theme';
 
 const TABS: { name: string; title: string; icon: IconName; iconActive: IconName }[] = [
   { name: 'index', title: 'tabs.today', icon: 'time-outline', iconActive: 'time' },
@@ -17,6 +17,7 @@ const TABS: { name: string; title: string; icon: IconName; iconActive: IconName 
 export default function TabLayout() {
   const t = useT();
   const c = useTheme();
+  const font = useUiFont();
   const onboarded = useSettings((s) => s.onboarded);
   if (!onboarded) return <Redirect href="/onboarding" />;
 
@@ -26,6 +27,7 @@ export default function TabLayout() {
         headerShown: false,
         tabBarActiveTintColor: c.primary,
         tabBarInactiveTintColor: c.muted,
+        tabBarLabelStyle: { ...font('500'), lineHeight: 16 },
         tabBarStyle: { backgroundColor: c.card, borderTopColor: c.border },
       }}
     >

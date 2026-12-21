@@ -10,6 +10,9 @@ export const BEEP_CHANNEL = 'prayer_beep';
 export const SILENT_CHANNEL = 'prayer_silent';
 export const REMINDER_CHANNEL = 'reminders';
 
+/** Channels from earlier versions (placeholder Azan tones), removed from the phone. */
+export const RETIRED_CHANNELS = ['azan_voice1', 'azan_voice1_fajr'];
+
 export const azanChannelId = (voice: string, fajr: boolean) => `azan_${voice}${fajr ? '_fajr' : ''}`;
 
 export function channelFor(kind: NotificationKind, voice: string, fajr: boolean): string {

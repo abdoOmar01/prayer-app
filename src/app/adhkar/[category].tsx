@@ -1,58 +1,128 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams } from 'expo-router';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
-import { T } from '../../components/ui';
-import { ADHKAR, type AdhkarCategory, type Dhikr } from '../../data/adhkar';
-import { useT } from '../../hooks';
+import { ProgressRing } from '../../components/ProgressRing';
+import { Segmented, T } from '../../components/ui';
+import { ADHKAR, adhkarAfter, sourceLabel, type AdhkarCategory, type Dhikr } from '../../data/adhkar';
+import { usePrayerStatus, useT } from '../../hooks';
 import { num } from '../../lib/format';
+import { PRAYERS, type Prayer } from '../../lib/types';
 import { useSettings } from '../../store/settings';
 import { fonts, radius, useTheme } from '../../theme';
 
+const FONT_SIZES = [22, 26, 30, 35, 40];
+
 export default function AdhkarCategoryScreen() {
   const t = useT();
-  const { category } = useLocalSearchParams<{ category: AdhkarCategory }>();
-  const list = ADHKAR[category] ?? [];
-  const [counts, setCounts] = useState<Record<string, number>>({});
   const c = useTheme();
+  const { category } = useLocalSearchParams<{ category: AdhkarCategory }>();
 
-  const done = list.filter((d) => (counts[d.id] ?? 0) >= d.count).length;
+  // After-prayer adhkar depend on the prayer; start on the one just prayed.
+  const [openedAt] = useState(() => new Date());
+  const status = usePrayerStatus(openedAt);
+  const [picked, setPicked] = useState<Prayer | null>(null);
+  const prayer = picked ?? status?.current?.prayer ?? 'fajr';
+  const byPrayer = category === 'afterPrayer';
+  const list = byPrayer ? adhkarAfter(prayer) : (ADHKAR[category] ?? []);
+
+  const [counts, setCounts] = useState<Record<string, number>>({});
+  const keyOf = (d: Dhikr) => (byPrayer ? `${prayer}-${d.id}` : d.id);
+  const countOf = (d: Dhikr) => counts[keyOf(d)] ?? 0;
+  const done = list.filter((d) => countOf(d) >= d.count).length;
+
+  const listRef = useRef<FlatList<Dhikr>>(null);
+  const tap = (item: Dhikr, index: number) => {
+    const n = Math.min(item.count, countOf(item) + 1);
+    setCounts((prev) => ({ ...prev, [keyOf(item)]: n }));
+    if (n < item.count) return void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
+    void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
+    if (index + 1 < list.length) {
+      setTimeout(() => listRef.current?.scrollToIndex({ index: index + 1, viewOffset: 12, animated: true }), 350);
+    }
+  };
 
   return (
-    <>
+    <View style={{ flex: 1, backgroundColor: c.bg }}>
       <Stack.Screen options={{ title: t(`adhkar.categories.${category}`) }} />
+      <View style={[styles.header, { borderColor: c.border }]}>
+        {byPrayer ? (
+          <Segmented
+            value={prayer}
+            onChange={(p) => {
+              setPicked(p);
+              listRef.current?.scrollToOffset({ offset: 0, animated: false });
+            }}
+            options={PRAYERS.map((p) => ({ value: p, label: t(`prayers.${p}`) }))}
+          />
+        ) : null}
+        <View style={styles.progressRow}>
+          <T size={15} weight="700">
+            {num(done)} / {num(list.length)}
+          </T>
+          <T muted size={13} style={{ flex: 1 }} numberOfLines={1}>
+            {t('adhkar.tapToCount')}
+          </T>
+          <FontSizeButtons />
+        </View>
+        <View style={[styles.track, { backgroundColor: c.ring }]}>
+          <View
+            style={[styles.fill, { backgroundColor: c.primary, width: `${(done / Math.max(1, list.length)) * 100}%` }]}
+          />
+        </View>
+      </View>
       <FlatList
-        style={{ backgroundColor: c.bg }}
-        contentContainerStyle={{ padding: 16, paddingBottom: 40 }}
+        ref={listRef}
+        contentContainerStyle={{ padding: 16, paddingBottom: 48 }}
         data={list}
-        keyExtractor={(d) => d.id}
-        ListHeaderComponent={
-          <View style={styles.header}>
-            <T muted size={13}>{t('adhkar.tapToCount')}</T>
-            <T muted size={13} weight="700">
-              {num(done)} / {num(list.length)}
-            </T>
-          </View>
-        }
-        renderItem={({ item }) => (
+        extraData={counts}
+        keyExtractor={keyOf}
+        // Cards have different heights, so a far-off one may not be measured yet: go near it, then try again.
+        onScrollToIndexFailed={({ index, averageItemLength }) => {
+          listRef.current?.scrollToOffset({ offset: index * averageItemLength, animated: true });
+          setTimeout(() => listRef.current?.scrollToIndex({ index, viewOffset: 12, animated: true }), 300);
+        }}
+        renderItem={({ item, index }) => (
           <DhikrCard
             dhikr={item}
-            count={counts[item.id] ?? 0}
-            onTap={() =>
-              setCounts((prev) => {
-                const n = Math.min(item.count, (prev[item.id] ?? 0) + 1);
-                void (n === item.count
-                  ? Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success)
-                  : Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light));
-                return { ...prev, [item.id]: n };
-              })
-            }
-            onReset={() => setCounts((prev) => ({ ...prev, [item.id]: 0 }))}
+            count={countOf(item)}
+            onTap={() => tap(item, index)}
+            onReset={() => setCounts((prev) => ({ ...prev, [keyOf(item)]: 0 }))}
           />
         )}
       />
-    </>
+    </View>
+  );
+}
+
+function FontSizeButtons() {
+  const t = useT();
+  const c = useTheme();
+  const size = useSettings((s) => s.adhkarFontSize);
+  const set = useSettings((s) => s.set);
+  const index = Math.max(0, FONT_SIZES.indexOf(size));
+  const button = (step: 1 | -1, icon: 'remove' | 'add', label: string) => {
+    const target = FONT_SIZES[index + step];
+    return (
+      <Pressable
+        onPress={() => set({ adhkarFontSize: target })}
+        disabled={target === undefined}
+        hitSlop={6}
+        accessibilityRole="button"
+        accessibilityLabel={label}
+        style={[styles.sizeButton, { backgroundColor: c.cardAlt, opacity: target === undefined ? 0.4 : 1 }]}
+      >
+        <Ionicons name={icon} size={18} color={c.primary} />
+      </Pressable>
+    );
+  };
+  return (
+    <View style={styles.sizes}>
+      {button(-1, 'remove', t('adhkar.smaller'))}
+      <Ionicons name="text" size={18} color={c.muted} />
+      {button(1, 'add', t('adhkar.larger'))}
+    </View>
   );
 }
 
@@ -70,6 +140,7 @@ function DhikrCard({
   const t = useT();
   const c = useTheme();
   const language = useSettings((s) => s.language);
+  const fontSize = useSettings((s) => s.adhkarFontSize);
   const complete = count >= dhikr.count;
 
   return (
@@ -86,44 +157,62 @@ function DhikrCard({
       ]}
     >
       {dhikr.note ? (
-        <T muted size={13} style={{ marginBottom: 6 }}>
+        <T size={14} weight="600" style={{ marginBottom: 8, color: c.accent }}>
           {dhikr.note[language]}
         </T>
       ) : null}
-      <Text style={[styles.arabic, { color: c.text, fontFamily: fonts.arabic }]}>{dhikr.arabic}</Text>
+      <Text
+        style={[styles.arabic, { color: c.text, fontFamily: fonts.arabic, fontSize, lineHeight: Math.round(fontSize * 1.95) }]}
+      >
+        {dhikr.arabic}
+      </Text>
       {language === 'en' ? (
-        <T muted size={14} style={{ marginTop: 8 }}>
+        <T muted size={15} style={{ marginTop: 10, lineHeight: 22 }}>
           {dhikr.translation}
         </T>
       ) : null}
       <View style={styles.footer}>
         <T muted size={12} style={{ flex: 1 }}>
-          {dhikr.source}
+          {sourceLabel(dhikr.source, language)}
         </T>
         {complete ? (
-          <View style={styles.done}>
-            <Ionicons name="checkmark-circle" size={18} color={c.success} />
-            <T size={13} style={{ color: c.success }} weight="700">
-              {t('adhkar.completed')}
+          <T size={14} weight="700" style={{ color: c.success }}>
+            {t('adhkar.completed')}
+          </T>
+        ) : dhikr.count > 1 ? (
+          <T muted size={14}>
+            {t('adhkar.of', { n: num(dhikr.count) })}
+          </T>
+        ) : null}
+        <ProgressRing
+          size={56}
+          stroke={5}
+          progress={count / dhikr.count}
+          color={complete ? c.success : c.primary}
+          track={c.ring}
+        >
+          {complete ? (
+            <Ionicons name="checkmark" size={26} color={c.success} />
+          ) : (
+            <T size={20} weight="700" style={{ color: c.primary }}>
+              {/* Arabic zero is just a dot, so show what's left to say instead of what's done. */}
+              {num(dhikr.count - count)}
             </T>
-          </View>
-        ) : (
-          <View style={[styles.counter, { backgroundColor: c.primary }]}>
-            <T size={14} weight="700" style={{ color: c.primaryText }}>
-              {num(count)} / {num(dhikr.count)}
-            </T>
-          </View>
-        )}
+          )}
+        </ProgressRing>
       </View>
     </Pressable>
   );
 }
 
 const styles = StyleSheet.create({
-  header: { flexDirection: 'row', justifyContent: 'space-between', marginBottom: 10 },
+  header: { paddingHorizontal: 16, paddingTop: 8, paddingBottom: 12, gap: 10, borderBottomWidth: StyleSheet.hairlineWidth },
+  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 10 },
+  track: { height: 6, borderRadius: 3, overflow: 'hidden' },
+  fill: { height: 6, borderRadius: 3 },
+  sizes: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  sizeButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   card: { borderWidth: 1, borderRadius: radius.md, padding: 16, marginBottom: 12 },
-  arabic: { fontSize: 22, lineHeight: 44, textAlign: 'right', writingDirection: 'rtl' },
-  footer: { flexDirection: 'row', alignItems: 'center', marginTop: 12 },
-  counter: { paddingHorizontal: 12, paddingVertical: 5, borderRadius: 14 },
-  done: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  arabic: { textAlign: 'right', writingDirection: 'rtl' },
+  footer: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 10 },
 });

@@ -13,7 +13,8 @@ import {
   type ViewStyle,
 } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { radius, useTheme } from '../theme';
+import { useSettings } from '../store/settings';
+import { radius, useTheme, useUiFont, type FontWeight } from '../theme';
 
 export type IconName = ComponentProps<typeof Ionicons>['name'];
 
@@ -61,14 +62,15 @@ export function T({
   style?: StyleProp<TextStyle>;
   muted?: boolean;
   size?: number;
-  weight?: TextStyle['fontWeight'];
+  weight?: FontWeight;
   numberOfLines?: number;
 }) {
   const c = useTheme();
+  const font = useUiFont();
   return (
     <Text
       numberOfLines={numberOfLines}
-      style={[{ color: muted ? c.muted : c.text, fontSize: size, fontWeight: weight, textAlign: 'left' }, style]}
+      style={[{ color: muted ? c.muted : c.text, fontSize: size, textAlign: 'left' }, font(weight), style]}
     >
       {children}
     </Text>
@@ -77,8 +79,11 @@ export function T({
 
 export function SectionTitle({ children }: { children: ReactNode }) {
   const c = useTheme();
+  const font = useUiFont();
+  // Letter spacing breaks the joins between Arabic letters.
+  const letterSpacing = useSettings((s) => (s.language === 'ar' ? 0 : 0.6));
   return (
-    <Text style={[styles.section, { color: c.muted }]} accessibilityRole="header">
+    <Text style={[styles.section, { color: c.muted, letterSpacing }, font('700')]} accessibilityRole="header">
       {children}
     </Text>
   );
@@ -100,6 +105,7 @@ export function Button({
   style?: StyleProp<ViewStyle>;
 }) {
   const c = useTheme();
+  const font = useUiFont();
   const bg = variant === 'primary' ? c.primary : variant === 'secondary' ? c.cardAlt : 'transparent';
   const fg = variant === 'primary' ? c.primaryText : c.primary;
   return (
@@ -114,7 +120,7 @@ export function Button({
       ]}
     >
       {icon && <Ionicons name={icon} size={18} color={fg} />}
-      <Text style={{ color: fg, fontSize: 16, fontWeight: '600' }}>{title}</Text>
+      <Text style={[{ color: fg, fontSize: 16 }, font('600')]}>{title}</Text>
     </Pressable>
   );
 }
@@ -207,6 +213,7 @@ export function Segmented<V extends string | number>({
   onChange: (v: V) => void;
 }) {
   const c = useTheme();
+  const font = useUiFont();
   return (
     <View style={[styles.segmented, { backgroundColor: c.cardAlt }]}>
       {options.map((o) => {
@@ -220,7 +227,7 @@ export function Segmented<V extends string | number>({
             style={[styles.segment, selected && { backgroundColor: c.primary }]}
           >
             <Text
-              style={{ color: selected ? c.primaryText : c.text, fontWeight: selected ? '700' : '400', fontSize: 14 }}
+              style={[{ color: selected ? c.primaryText : c.text, fontSize: 14 }, font(selected ? '700' : '400')]}
               numberOfLines={1}
             >
               {o.label}
@@ -272,9 +279,7 @@ const styles = StyleSheet.create({
   card: { borderRadius: radius.md, borderWidth: StyleSheet.hairlineWidth, padding: 16, marginBottom: 12 },
   section: {
     fontSize: 13,
-    fontWeight: '700',
     textTransform: 'uppercase',
-    letterSpacing: 0.6,
     marginTop: 20,
     marginBottom: 8,
     marginHorizontal: 4,

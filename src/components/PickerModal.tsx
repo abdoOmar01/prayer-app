@@ -1,7 +1,7 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useTheme } from '../theme';
-import { T } from './ui';
+import { T, type IconName } from './ui';
 
 export function PickerModal<V extends string | number>({
   visible,
@@ -13,7 +13,7 @@ export function PickerModal<V extends string | number>({
 }: {
   visible: boolean;
   title: string;
-  options: { value: V; label: string; hint?: string }[];
+  options: { value: V; label: string; hint?: string; icon?: IconName }[];
   value: V;
   onSelect: (v: V) => void;
   onClose: () => void;
@@ -40,6 +40,9 @@ export function PickerModal<V extends string | number>({
                   style={[styles.option, { borderColor: c.border }]}
                   accessibilityState={{ selected }}
                 >
+                  {item.icon ? (
+                    <Ionicons name={item.icon} size={22} color={selected ? c.primary : c.muted} style={{ marginEnd: 12 }} />
+                  ) : null}
                   <View style={{ flex: 1 }}>
                     <T weight={selected ? '700' : '400'} style={selected ? { color: c.primary } : undefined}>
                       {item.label}

@@ -2,65 +2,110 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { useIsFocused } from 'expo-router';
 import { Coordinates, Qibla } from 'adhan';
 import * as Haptics from 'expo-haptics';
-import * as Location from 'expo-location';
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Platform, StyleSheet, View } from 'react-native';
-import Svg, { Circle, G, Line, Text as SvgText } from 'react-native-svg';
+import { memo, useEffect, useMemo, useState } from 'react';
+import { Animated, StyleSheet, View } from 'react-native';
+import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
 import { Card, Screen, T } from '../../components/ui';
 import { useT } from '../../hooks';
+import { angleDiff, isAligned } from '../../lib/compass';
 import { num } from '../../lib/format';
 import { distanceKm, KAABA } from '../../lib/location';
+import { useCompass } from '../../lib/useCompass';
 import { useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
 
 const SIZE = 290;
 const R = SIZE / 2;
-const ALIGN_TOLERANCE = 3;
+const TICKS = Array.from({ length: 72 }, (_, i) => i * 5);
+const CARDINALS = [
+  { deg: 0, key: 'north' },
+  { deg: 90, key: 'east' },
+  { deg: 180, key: 'south' },
+  { deg: 270, key: 'west' },
+];
+const rad = (d: number) => ((d - 90) * Math.PI) / 180;
+const onDial = (deg: number, radius: number) => ({
+  x: R + radius * Math.cos(rad(deg)),
+  y: R + radius * Math.sin(rad(deg)),
+});
 
-/** Signed smallest angle from a to b, in (-180, 180]. */
-const angleDiff = (a: number, b: number) => ((((b - a) % 360) + 540) % 360) - 180;
+/** The compass drawing. It only redraws when alignment changes; turning it is a transform on its parent. */
+const Dial = memo(function Dial({ bearing, aligned }: { bearing: number; aligned: boolean }) {
+  const t = useT();
+  const c = useTheme();
+  const kaaba = onDial(bearing, R - 34);
+  return (
+    <Svg width={SIZE} height={SIZE}>
+      <Circle cx={R} cy={R} r={R - 2} fill={c.card} stroke={aligned ? c.success : c.border} strokeWidth={3} />
+      {TICKS.map((d) => {
+        const major = d % 30 === 0;
+        const from = onDial(d, R - (major ? 18 : 10));
+        const to = onDial(d, R - 4);
+        return (
+          <Line
+            key={d}
+            x1={from.x}
+            y1={from.y}
+            x2={to.x}
+            y2={to.y}
+            stroke={major ? c.text : c.muted}
+            strokeWidth={major ? 2 : 1}
+          />
+        );
+      })}
+      {CARDINALS.map(({ deg, key }) => {
+        const p = onDial(deg, R - 36);
+        return (
+          <SvgText
+            key={key}
+            x={p.x}
+            y={p.y + 6}
+            fontSize={18}
+            fontWeight="bold"
+            fill={deg === 0 ? c.danger : c.text}
+            textAnchor="middle"
+          >
+            {t(`qibla.${key}`)}
+          </SvgText>
+        );
+      })}
+      <Line x1={R} y1={R} x2={kaaba.x} y2={kaaba.y} stroke={c.primary} strokeWidth={4} strokeLinecap="round" />
+      <Circle cx={kaaba.x} cy={kaaba.y} r={16} fill={c.primary} />
+      <Circle cx={R} cy={R} r={6} fill={c.primary} />
+    </Svg>
+  );
+});
 
 export default function QiblaScreen() {
   const t = useT();
   const c = useTheme();
   const location = useSettings((s) => s.location);
   useSettings((s) => s.arabicNumerals);
-  const focused = useIsFocused();
-  const [heading, setHeading] = useState<number | null>(null);
-  const [accuracy, setAccuracy] = useState(3);
-  const wasAligned = useRef(false);
+  const { angle, heading, accuracy, trueNorth } = useCompass(useIsFocused());
 
   const bearing = useMemo(
     () => (location ? Qibla(new Coordinates(location.latitude, location.longitude)) : null),
     [location],
   );
 
-  useEffect(() => {
-    if (!focused || Platform.OS === 'web') return;
-    let sub: Location.LocationSubscription | null = null;
-    let cancelled = false;
-    (async () => {
-      const { granted } = await Location.requestForegroundPermissionsAsync();
-      if (!granted || cancelled) return;
-      sub = await Location.watchHeadingAsync((h) => {
-        setHeading(h.trueHeading >= 0 ? h.trueHeading : h.magHeading);
-        setAccuracy(h.accuracy);
-      });
-      if (cancelled) sub.remove();
-    })().catch(() => setHeading(null));
-    return () => {
-      cancelled = true;
-      sub?.remove();
-    };
-  }, [focused]);
-
-  const diff = bearing !== null && heading !== null ? angleDiff(heading, bearing) : null;
-  const aligned = diff !== null && Math.abs(diff) <= ALIGN_TOLERANCE;
+  const diff = bearing !== null && heading !== null ? Math.round(angleDiff(heading, bearing)) : null;
+  // Alignment depends on its previous value (3° to enter, 5° to leave), so it is kept as state.
+  const [aligned, setAligned] = useState(false);
+  const nowAligned = diff !== null && isAligned(aligned, diff);
+  if (nowAligned !== aligned) setAligned(nowAligned);
 
   useEffect(() => {
-    if (aligned && !wasAligned.current) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
-    wasAligned.current = aligned;
+    if (aligned) void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
   }, [aligned]);
+
+  // The angle keeps counting past 360, so the dial never spins the long way round.
+  const { dialTurn, uprightTurn } = useMemo(
+    () => ({
+      dialTurn: angle.interpolate({ inputRange: [0, 360], outputRange: ['0deg', '-360deg'] }),
+      uprightTurn: angle.interpolate({ inputRange: [0, 360], outputRange: ['0deg', '360deg'] }),
+    }),
+    [angle],
+  );
 
   if (!location || bearing === null) {
     return (
@@ -71,17 +116,7 @@ export default function QiblaScreen() {
   }
 
   const km = Math.round(distanceKm(location, KAABA));
-  const rotation = heading ?? 0;
-  const ticks = Array.from({ length: 72 }, (_, i) => i * 5);
-  const cardinal = [
-    { deg: 0, label: 'N' },
-    { deg: 90, label: 'E' },
-    { deg: 180, label: 'S' },
-    { deg: 270, label: 'W' },
-  ];
-  const rad = (d: number) => ((d - 90) * Math.PI) / 180;
-  const kaabaX = R + (R - 34) * Math.cos(rad(bearing));
-  const kaabaY = R + (R - 34) * Math.sin(rad(bearing));
+  const kaaba = onDial(bearing, R - 34);
 
   return (
     <Screen>
@@ -97,68 +132,38 @@ export default function QiblaScreen() {
         {/* Fixed pointer: the direction the phone is facing. */}
         <Ionicons name="caret-down" size={30} color={aligned ? c.success : c.accent} style={{ marginBottom: -6 }} />
         {/* direction: ltr keeps the absolute Kaaba marker from being mirrored in Arabic. */}
-        <View style={{ direction: 'ltr', transform: [{ rotate: `${-rotation}deg` }] }}>
-          <Svg width={SIZE} height={SIZE}>
-            <Circle cx={R} cy={R} r={R - 2} fill={c.card} stroke={aligned ? c.success : c.border} strokeWidth={3} />
-            {ticks.map((d) => {
-              const major = d % 30 === 0;
-              const inner = R - (major ? 18 : 10);
-              return (
-                <Line
-                  key={d}
-                  x1={R + inner * Math.cos(rad(d))}
-                  y1={R + inner * Math.sin(rad(d))}
-                  x2={R + (R - 4) * Math.cos(rad(d))}
-                  y2={R + (R - 4) * Math.sin(rad(d))}
-                  stroke={major ? c.text : c.muted}
-                  strokeWidth={major ? 2 : 1}
-                />
-              );
-            })}
-            {cardinal.map(({ deg, label }) => (
-              <SvgText
-                key={label}
-                x={R + (R - 36) * Math.cos(rad(deg))}
-                y={R + (R - 36) * Math.sin(rad(deg)) + 6}
-                fontSize={18}
-                fontWeight="bold"
-                fill={label === 'N' ? c.danger : c.text}
-                textAnchor="middle"
-              >
-                {label}
-              </SvgText>
-            ))}
-            <G>
-              <Line x1={R} y1={R} x2={kaabaX} y2={kaabaY} stroke={c.primary} strokeWidth={4} strokeLinecap="round" />
-              <Circle cx={kaabaX} cy={kaabaY} r={16} fill={c.primary} />
-              <Circle cx={R} cy={R} r={6} fill={c.primary} />
-            </G>
-          </Svg>
+        <Animated.View style={{ direction: 'ltr', transform: [{ rotate: dialTurn }] }}>
+          <Dial bearing={bearing} aligned={aligned} />
           {/* Kaaba marker, counter-rotated so it stays upright. */}
-          <View
+          <Animated.View
             pointerEvents="none"
-            style={[styles.kaaba, { left: kaabaX - 9, top: kaabaY - 9, transform: [{ rotate: `${rotation}deg` }] }]}
+            style={[styles.kaaba, { left: kaaba.x - 9, top: kaaba.y - 9, transform: [{ rotate: uprightTurn }] }]}
           >
             <View style={[styles.kaabaBox, { backgroundColor: '#111', borderColor: c.accent }]} />
-          </View>
-        </View>
+          </Animated.View>
+        </Animated.View>
       </View>
 
       <Card style={{ alignItems: 'center' }}>
-        {heading === null ? (
+        {diff === null ? (
           <T muted style={{ textAlign: 'center' }}>{t('qibla.noHeading')}</T>
         ) : aligned ? (
-          <T weight="700" size={18} style={{ color: c.success }}>
+          <T weight="700" size={20} style={{ color: c.success }}>
             {t('qibla.aligned')}
           </T>
         ) : (
-          <T weight="700" size={18}>
-            {t(diff! > 0 ? 'qibla.turnRight' : 'qibla.turnLeft', { deg: num(Math.round(Math.abs(diff!))) })}
+          <T weight="700" size={20}>
+            {t(diff > 0 ? 'qibla.turnRight' : 'qibla.turnLeft', { deg: num(Math.abs(diff)) })}
           </T>
         )}
-        {heading !== null && accuracy < 2 ? (
-          <T size={13} style={{ color: c.warn, marginTop: 6, textAlign: 'center' }}>
+        {diff !== null && accuracy < 2 ? (
+          <T size={14} style={{ color: c.warn, marginTop: 6, textAlign: 'center' }}>
             {t('qibla.calibrate')}
+          </T>
+        ) : null}
+        {diff !== null && !trueNorth ? (
+          <T size={14} style={{ color: c.warn, marginTop: 6, textAlign: 'center' }}>
+            {t('qibla.magneticOnly')}
           </T>
         ) : null}
         <T muted size={13} style={{ marginTop: 6, textAlign: 'center' }}>

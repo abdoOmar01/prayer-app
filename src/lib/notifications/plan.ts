@@ -2,7 +2,7 @@ import type { TFunction } from 'i18next';
 import type { SettingsState } from '../../store/settings';
 import { calcContextFor, ramadanActive } from '../context';
 import { addDays, getDayTimes } from '../prayerTimes';
-import { BEEP_SOUND, azanSoundFile } from '../sounds';
+import { BEEP_SOUND, azanSoundFile, hasFajrRecording } from '../sounds';
 import { DAY_EVENTS, type DayEvent, type Prayer } from '../types';
 import { channelFor, REMINDER_CHANNEL } from './channelIds';
 
@@ -62,7 +62,7 @@ export function planNotifications(
       if (mode === 'off') continue;
       const at = times[event];
       const kind: NotificationKind = event === 'sunrise' && mode === 'azan' ? 'beep' : mode;
-      const fajr = event === 'fajr' && s.fajrVoice;
+      const fajr = event === 'fajr' && s.fajrVoice && hasFajrRecording(s.voice);
       out.push({
         id: `${id}-${event}`,
         date: at,

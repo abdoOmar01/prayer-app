@@ -11,6 +11,9 @@ export function localizeDigits(s: string, arabic = useSettings.getState().arabic
 
 export const num = (n: number | string) => localizeDigits(String(n));
 
+/** Percentage with the matching sign: "26%" / "٢٦٪". */
+export const formatPercent = (n: number) => num(n) + (useSettings.getState().arabicNumerals ? '٪' : '%');
+
 /** Clock time, e.g. "4:39 AM" / "04:39" / "٤:٣٩ ص". */
 export function formatTime(date: Date, format = useSettings.getState().timeFormat): string {
   const h = date.getHours();

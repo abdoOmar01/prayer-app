@@ -25,10 +25,12 @@
       "permissions": [
         "android.permission.SCHEDULE_EXACT_ALARM",
         "android.permission.RECEIVE_BOOT_COMPLETED",
-        "android.permission.VIBRATE"
+        "android.permission.VIBRATE",
+        "android.permission.HIGH_SAMPLING_RATE_SENSORS"
       ],
       "blockedPermissions": [
-        "android.permission.RECORD_AUDIO"
+        "android.permission.RECORD_AUDIO",
+        "android.permission.ACTIVITY_RECOGNITION"
       ],
       "predictiveBackGestureEnabled": false
     },
@@ -79,10 +81,8 @@
           "icon": "./assets/android-icon-monochrome.png",
           "color": "#0F5C4D",
           "sounds": [
-            "./assets/sounds/azan_voice1.mp3",
-            "./assets/sounds/azan_voice1_fajr.mp3",
-            "./assets/sounds/azan_voice1_ios.wav",
-            "./assets/sounds/azan_voice1_fajr_ios.wav",
+            "./assets/sounds/azan_azeez.mp3",
+            "./assets/sounds/azan_azeez_ios.wav",
             "./assets/sounds/beep.wav"
           ]
         }

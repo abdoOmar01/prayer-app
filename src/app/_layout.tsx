@@ -3,6 +3,12 @@ import { applyLanguage } from '../i18n';
 import { registerBackgroundReschedule } from '../lib/notifications/background';
 
 import { Amiri_400Regular, Amiri_700Bold, useFonts } from '@expo-google-fonts/amiri';
+import {
+  IBMPlexSansArabic_400Regular,
+  IBMPlexSansArabic_500Medium,
+  IBMPlexSansArabic_600SemiBold,
+  IBMPlexSansArabic_700Bold,
+} from '@expo-google-fonts/ibm-plex-sans-arabic';
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect, useState } from 'react';
@@ -12,7 +18,7 @@ import { useT } from '../hooks';
 import { installNotificationHandlers } from '../lib/notifications/handler';
 import { rescheduleAll } from '../lib/notifications/scheduler';
 import { useSettings } from '../store/settings';
-import { useTheme } from '../theme';
+import { useTheme, useUiFont } from '../theme';
 
 // Show an error screen with a retry button instead of closing the app if a screen throws.
 export { ErrorBoundary } from 'expo-router';
@@ -33,11 +39,19 @@ const SCHEDULE_KEYS = [
 ] as const;
 
 export default function RootLayout() {
-  const [fontsLoaded] = useFonts({ Amiri_400Regular, Amiri_700Bold });
+  const [fontsLoaded] = useFonts({
+    Amiri_400Regular,
+    Amiri_700Bold,
+    IBMPlexSansArabic_400Regular,
+    IBMPlexSansArabic_500Medium,
+    IBMPlexSansArabic_600SemiBold,
+    IBMPlexSansArabic_700Bold,
+  });
   const hydrated = useHydrated();
   const language = useSettings((s) => s.language);
   const [languageReady, setLanguageReady] = useState(false);
   const c = useTheme();
+  const font = useUiFont();
   const t = useT();
 
   // Apply the saved language; switching LTR <-> RTL reloads the app.
@@ -88,7 +102,7 @@ export default function RootLayout() {
         screenOptions={{
           headerStyle: { backgroundColor: c.bg },
           headerTintColor: c.primary,
-          headerTitleStyle: { color: c.text },
+          headerTitleStyle: { color: c.text, ...(font('600') as { fontFamily?: string; fontWeight?: '600' }) },
           headerShadowVisible: false,
           contentStyle: { backgroundColor: c.bg },
         }}

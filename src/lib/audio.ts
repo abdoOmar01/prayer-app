@@ -38,7 +38,7 @@ export const useAzan = create<AzanState>((set, get) => ({
       shouldPlayInBackground: true,
       interruptionMode: 'duckOthers',
     }).catch(() => undefined);
-    player = createAudioPlayer(event === 'fajr' && s.fajrVoice ? voice.fajr : voice.full);
+    player = createAudioPlayer((event === 'fajr' && s.fajrVoice && voice.fajr) || voice.full);
     player.addListener('playbackStatusUpdate', (status) => {
       if (status.didJustFinish) {
         releasePlayer();

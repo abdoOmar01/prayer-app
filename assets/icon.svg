@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024"><defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#15705E"/><stop offset="1" stop-color="#0A4438"/></linearGradient></defs><rect width="1024" height="1024" fill="url(#g)"/><g transform="translate(512 512) scale(1.18) translate(-512 -505)">
+  <defs>
+    <mask id="door"><rect width="1024" height="1024" fill="#fff"/><path d="M462 772V694c0-34 28-50 50-74 22 24 50 40 50 74v78z" fill="#000"/></mask>
+    <mask id="moon"><rect width="1024" height="1024" fill="#000"/><circle cx="512" cy="304" r="74" fill="#fff"/><circle cx="541" cy="288" r="60" fill="#000"/></mask>
+  </defs>
+  <g mask="url(#door)" fill="#F7F3E8">
+    <path d="M338 668C296 548 424 502 512 408c88 94 216 140 174 260z"/>
+    <rect x="318" y="684" width="388" height="88" rx="14"/>
+  </g>
+  <rect x="505" y="372" width="14" height="52" rx="7" fill="#E8C35A"/>
+  <rect width="1024" height="1024" fill="#E8C35A" mask="url(#moon)"/></g></svg>

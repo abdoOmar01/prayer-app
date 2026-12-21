@@ -33,7 +33,7 @@ export interface SettingsState {
   alerts: Record<DayEvent, AlertMode>;
   /** Id from AZAN_VOICES in src/lib/sounds.ts. */
   voice: string;
-  /** Use the Fajr recording ("prayer is better than sleep") for Fajr. */
+  /** Use the voice's Fajr recording ("prayer is better than sleep"), if it has one. */
   fajrVoice: boolean;
   /** Minutes before each prayer to send a reminder; 0 = off. */
   reminderMinutes: number;
@@ -49,6 +49,8 @@ export interface SettingsState {
   /** Ask "did you pray?" when a prayer's time is ending. */
   trackerPrompt: boolean;
   adhkarReminders: boolean;
+  /** Font size of the Arabic text on the adhkar screens. */
+  adhkarFontSize: number;
 
   set: (patch: Partial<Omit<SettingsState, 'set' | 'setAlert' | 'setCalc'>>) => void;
   setCalc: (patch: Partial<CalcSettings>) => void;
@@ -57,6 +59,12 @@ export interface SettingsState {
 
 const deviceLanguage = (): Language =>
   getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'en';
+
+/** v1 → v2: the placeholder Azan voice was replaced by a real recording. */
+export function migrateSettings(persisted: unknown, version: number): SettingsState {
+  const s = persisted as SettingsState;
+  return version < 2 && s.voice === 'voice1' ? { ...s, voice: 'azeez' } : s;
+}
 
 export const useSettings = create<SettingsState>()(
   persist(
@@ -81,7 +89,7 @@ export const useSettings = create<SettingsState>()(
         maghrib: 'azan',
         isha: 'azan',
       },
-      voice: 'voice1',
+      voice: 'azeez',
       fajrVoice: true,
       reminderMinutes: 0,
       preciseAlarms: false,
@@ -91,13 +99,15 @@ export const useSettings = create<SettingsState>()(
       suhoorAlert: true,
       trackerPrompt: false,
       adhkarReminders: false,
+      adhkarFontSize: 26,
       set: (patch) => set(patch),
       setCalc: (patch) => set((s) => ({ calc: { ...s.calc, ...patch } })),
       setAlert: (event, mode) => set((s) => ({ alerts: { ...s.alerts, [event]: mode } })),
     }),
     {
       name: 'settings',
-      version: 1,
+      version: 2,
+      migrate: migrateSettings,
       storage: createJSONStorage(() => AsyncStorage),
     },
   ),

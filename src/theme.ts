@@ -1,4 +1,4 @@
-import { useColorScheme } from 'react-native';
+import { useColorScheme, type TextStyle } from 'react-native';
 import { useSettings } from './store/settings';
 
 const light = {
@@ -50,5 +50,23 @@ export const fonts = {
   arabic: 'Amiri_400Regular',
   arabicBold: 'Amiri_700Bold',
 };
+
+/*
+ * Interface font. Arabic uses IBM Plex Sans Arabic; English uses the system
+ * font. Android picks a custom font's weight by family name, not fontWeight.
+ */
+const ARABIC_UI = {
+  '400': 'IBMPlexSansArabic_400Regular',
+  '500': 'IBMPlexSansArabic_500Medium',
+  '600': 'IBMPlexSansArabic_600SemiBold',
+  '700': 'IBMPlexSansArabic_700Bold',
+} as const;
+export type FontWeight = keyof typeof ARABIC_UI;
+
+/** Returns a function giving the font style for a weight in the current language. */
+export function useUiFont(): (weight?: FontWeight) => TextStyle {
+  const arabic = useSettings((s) => s.language === 'ar');
+  return (weight = '400') => (arabic ? { fontFamily: ARABIC_UI[weight] } : { fontWeight: weight });
+}
 
 export const radius = { sm: 10, md: 16, lg: 24 };

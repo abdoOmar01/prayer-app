@@ -1,9 +1,11 @@
 import type { TFunction } from 'i18next';
 import { IOS_MAX_PENDING, planNotifications, type PlanSettings } from '../src/lib/notifications/plan';
+import { migrateSettings } from '../src/store/settings';
 import { currentStreak, dateKey, missedTotal, type DayLog } from '../src/store/tracker';
 
 jest.mock('../src/lib/sounds', () => ({
   BEEP_SOUND: 'beep.wav',
+  hasFajrRecording: (voice: string) => voice === 'withfajr',
   azanSoundFile: (voice: string, fajr: boolean, platform: string) =>
     `azan_${voice}${fajr ? '_fajr' : ''}${platform === 'ios' ? '_ios.wav' : '.mp3'}`,
 }));
@@ -22,7 +24,7 @@ const base: PlanSettings = {
   ramadan: 'off',
   hijriOffset: 0,
   alerts: { fajr: 'azan', sunrise: 'off', dhuhr: 'azan', asr: 'azan', maghrib: 'azan', isha: 'beep' },
-  voice: 'voice1',
+  voice: 'azeez',
   fajrVoice: true,
   reminderMinutes: 0,
   preciseAlarms: false,
@@ -50,10 +52,18 @@ describe('planNotifications', () => {
     const fajr = plan.find((n) => n.data.event === 'fajr')!;
     const dhuhr = plan.find((n) => n.data.event === 'dhuhr')!;
     const isha = plan.find((n) => n.data.event === 'isha')!;
-    expect(fajr).toMatchObject({ kind: 'azan', channelId: 'azan_voice1_fajr', sound: 'azan_voice1_fajr.mp3' });
-    expect(dhuhr).toMatchObject({ kind: 'azan', channelId: 'azan_voice1' });
+    expect(fajr).toMatchObject({ kind: 'azan', channelId: 'azan_azeez', sound: 'azan_azeez.mp3' });
+    expect(dhuhr).toMatchObject({ kind: 'azan', channelId: 'azan_azeez' });
     expect(isha).toMatchObject({ kind: 'beep', channelId: 'prayer_beep', sound: 'beep.wav' });
     expect(plan.some((n) => n.data.event === 'sunrise')).toBe(false);
+  });
+
+  it('uses the Fajr recording only when the voice has one and it is switched on', () => {
+    const fajrOf = (s: Partial<PlanSettings>) =>
+      planNotifications(now, { ...base, ...s }, 'android', t).find((n) => n.data.event === 'fajr')!.channelId;
+    expect(fajrOf({ voice: 'withfajr' })).toBe('azan_withfajr_fajr');
+    expect(fajrOf({ voice: 'withfajr', fajrVoice: false })).toBe('azan_withfajr');
+    expect(fajrOf({ voice: 'azeez' })).toBe('azan_azeez');
   });
 
   it("names Friday's Dhuhr Jumu'ah", () => {
@@ -95,6 +105,13 @@ describe('planNotifications', () => {
     const plan = planNotifications(now, { ...base, preciseAlarms: true, reminderMinutes: 5 }, 'android', t);
     expect(plan.filter((n) => n.kind === 'azan').every((n) => n.alarmClock)).toBe(true);
     expect(plan.filter((n) => n.kind === 'reminder').every((n) => !n.alarmClock)).toBe(true);
+  });
+});
+
+describe('settings migration', () => {
+  it('moves the placeholder voice to the real recording and keeps everything else', () => {
+    expect(migrateSettings({ voice: 'voice1', reminderMinutes: 10 }, 1)).toEqual({ voice: 'azeez', reminderMinutes: 10 });
+    expect(migrateSettings({ voice: 'other' }, 1)).toEqual({ voice: 'other' });
   });
 });
 

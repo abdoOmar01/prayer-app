@@ -7,22 +7,21 @@ A prayer-times app for Android and iOS built with Expo (SDK 58). It is available
   - Calculated on the device with [adhan-js](https://github.com/batoulapps/adhan-js), so no network is needed.
   - The calculation method is picked automatically from your country. You can also choose from 12 methods, change the madhab (Shafi/Hanafi) for Asr, change the high-latitude rule, and adjust each prayer by ± minutes.
 - **Today screen:**
-  - A live countdown to the next prayer, and a ring that shows progress through the current prayer window.
-  - When the current prayer ends and what begins then. For Isha it also shows the preferred end at Islamic midnight.
+  - A ring that counts down to the end of the current prayer's time and shows what begins then, with the next prayer below it. For Isha it also shows the preferred end at Islamic midnight.
   - Islamic midnight and the last third of the night.
   - A banner during the times when voluntary prayer is disliked, and a Jumu'ah label on Fridays.
 - **Azan:**
   - Scheduled as local notifications, so it plays even when the app is closed.
-  - Each prayer can be set to Azan, chime, silent or off, with a separate Fajr Azan.
+  - Each prayer can be set to Azan, chime, silent or off. A voice can have its own Fajr recording.
   - Optional reminders before each prayer, and an optional alarm-clock mode on Android.
   - When the Azan plays, a sheet opens with a Stop button and the dua after the Azan.
-- **Qibla compass:** shows the bearing and the distance to the Kaaba, and vibrates when the phone points at the Qibla.
+- **Qibla compass:** shows the bearing and the distance to the Kaaba, and vibrates when the phone points at the Qibla. Uses the gyroscope where available, with smoothing, so it stays steady.
 - **Hijri date:** uses the Umm al-Qura calendar, with an adjustment of ±2 days for local moon sighting.
 - **Prayer tracker:**
   - Mark each prayer as on time, late or missed.
   - See your streak and your completion for the last 7 and 30 days.
   - Keep count of make-up (qada) prayers.
-- **Adhkar and duas:** morning, evening, after prayer, Azan and mosque, and before sleep, each with a repeat counter. A tasbeeh counter is included.
+- **Adhkar and duas:** morning, evening, after prayer, Azan and mosque, and before sleep, from Hisn al-Muslim, each with a repeat counter and adjustable text size. The after-prayer list adapts to each prayer. A tasbeeh counter is included.
 - **Ramadan mode:**
   - Turns on automatically in Ramadan.
   - Shows imsak and iftar times with countdowns, and can send a suhoor alert.
@@ -32,13 +31,13 @@ A prayer-times app for Android and iOS built with Expo (SDK 58). It is available
 ## Project layout
 ```
 src/app/              screens (Expo Router): (tabs)/, onboarding, location, timetable, adhkar/[category], tasbeeh
-src/lib/              prayerTimes, prayerWindows, hijri, methodByCountry, format, location, audio, sounds
+src/lib/              compass, prayerTimes, prayerWindows, hijri, methodByCountry, format, location, audio, sounds
 src/lib/notifications plan (what to schedule; pure + tested), scheduler, channels, handler, background task
 src/store/            settings + tracker (zustand, persisted to AsyncStorage)
 src/i18n/             en.ts, ar.ts
 src/data/adhkar.ts    adhkar texts + sources
 assets/sounds/        Azan recordings + chime
-scripts/              prepare-azan.mjs (convert a recording), gen-placeholder-sounds.mjs
+scripts/              prepare-azan.mjs (convert a recording), gen-chime.mjs
 __tests__/            prayer times vs. published timetables, windows, Hijri, notification plan, tracker
 ```
 
@@ -65,16 +64,17 @@ npx eas-cli@latest build -p ios --profile preview
 ```
 
 ## Azan recordings
-The files in `assets/sounds/azan_voice1*` are **placeholder tones**. To add a real recording:
+The bundled Azan (`azeez`) is recited by Aaqib Azeez: [The Adhan - Muslim Call to Prayer](https://commons.wikimedia.org/wiki/File:The_Adhan_-_Muslim_Call_to_Prayer_-_Aaqib_Azeez.mp3), uploaded to Wikimedia Commons by Atcovi under CC0. It has no Fajr version, so Fajr uses the same recording.
+
+To add another voice (needs ffmpeg), convert it, then add it to `AZAN_VOICES` in `src/lib/sounds.ts` and its files to the `expo-notifications` `sounds` list in `app.json`:
 ```sh
-node scripts/prepare-azan.mjs path/to/azan.mp3 voice1
-node scripts/prepare-azan.mjs path/to/fajr-azan.mp3 voice1 --fajr
+node scripts/prepare-azan.mjs path/to/azan.mp3 myvoice
+node scripts/prepare-azan.mjs path/to/fajr-azan.mp3 myvoice --fajr   # optional
 ```
-To add another voice, add it to `AZAN_VOICES` in `src/lib/sounds.ts` and add its files to the `expo-notifications` `sounds` list in `app.json`.
+Use a new id for every new recording, because Android never changes the sound of a notification channel that already exists on a phone.
 
 iOS notification sounds are limited to 30 seconds, so the script makes a short clip for iOS. Opening the notification plays the full Azan in the app.
 
 ## Before release
 - Have the Arabic adhkar text proofread by someone qualified (`src/data/adhkar.ts`).
-- Change `android.package` and `ios.bundleIdentifier` in `app.json` to your own ids.
-- Replace the placeholder icons and Azan audio.
+- Add a Fajr Azan recording (with "as-salatu khayrun min an-nawm").

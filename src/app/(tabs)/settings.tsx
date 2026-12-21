@@ -16,7 +16,7 @@ import {
   requestNotificationPermission,
   scheduleTestAzan,
 } from '../../lib/notifications/scheduler';
-import { AZAN_VOICES } from '../../lib/sounds';
+import { AZAN_VOICES, hasFajrRecording } from '../../lib/sounds';
 import { DAY_EVENTS, METHODS, type DayEvent, type HighLatRule, type Method } from '../../lib/types';
 import { useSettings, type AlertMode, type Language } from '../../store/settings';
 
@@ -188,7 +188,9 @@ export default function SettingsScreen() {
         {AZAN_VOICES.length > 1 ? (
           <Row label={t('settings.voice')} value={voiceName(s.voice)} onPress={() => setPicker('voice')} />
         ) : null}
-        <ToggleRow label={t('settings.fajrVoice')} value={s.fajrVoice} onChange={(fajrVoice) => s.set({ fajrVoice })} />
+        {hasFajrRecording(s.voice) ? (
+          <ToggleRow label={t('settings.fajrVoice')} value={s.fajrVoice} onChange={(fajrVoice) => s.set({ fajrVoice })} />
+        ) : null}
         <Row
           label={t('settings.reminder')}
           value={s.reminderMinutes ? t('common.minutes', { count: s.reminderMinutes }) : t('common.off')}

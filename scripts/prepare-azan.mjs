@@ -8,6 +8,9 @@
  *   azan_<id>[_fajr].mp3       full recording, mono 64 kbps (Android + in-app)
  *   azan_<id>[_fajr]_ios.wav   first 29.5 s with a 2 s fade-out (iOS notification limit is 30 s)
  *
+ * Use a new voice id for a new recording: Android never changes the sound of a
+ * notification channel that already exists on a phone.
+ *
  * Then add the voice to AZAN_VOICES in src/lib/sounds.ts and the files to the
  * expo-notifications "sounds" list in app.json.
  */

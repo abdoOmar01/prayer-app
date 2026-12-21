@@ -1,5 +1,5 @@
 import { getDayTimes, type CalcContext } from '../src/lib/prayerTimes';
-import { getPrayerStatus, splitDuration } from '../src/lib/prayerWindows';
+import { getPrayerStatus, ringInfo, splitDuration } from '../src/lib/prayerWindows';
 import { methodForCountry } from '../src/lib/methodByCountry';
 import type { CalcSettings, Method } from '../src/lib/types';
 
@@ -165,6 +165,21 @@ describe('getPrayerStatus', () => {
     expect(s.current?.prayer).toBe('isha');
     expect(s.current?.end.getTime()).toBe(day.fajr.getTime());
     expect(s.next).toMatchObject({ prayer: 'fajr', tomorrow: false });
+  });
+
+  it('rings the current prayer until its time ends, and the next one between sunrise and Dhuhr', () => {
+    const ring = (time: Date) => ringInfo(getPrayerStatus(time, ctx));
+
+    // Fajr ends at sunrise, not at the next prayer.
+    expect(ring(at(day.fajr, 10))).toMatchObject({ kind: 'current', target: day.sunrise, window: { prayer: 'fajr' } });
+    expect(ring(at(day.sunrise, 60))).toMatchObject({ kind: 'next', target: day.dhuhr });
+    expect(ring(at(day.asr, 10))).toMatchObject({ kind: 'current', target: day.maghrib, endingSoon: false });
+    expect(ring(at(day.maghrib, -10))).toMatchObject({ kind: 'current', target: day.maghrib, endingSoon: true });
+    // After midnight it is still last night's Isha.
+    expect(ring(at(day.fajr, -30))).toMatchObject({ kind: 'current', target: day.fajr, window: { prayer: 'isha' } });
+
+    const middle = ring(new Date((day.dhuhr.getTime() + day.asr.getTime()) / 2));
+    expect(middle.progress).toBeCloseTo(0.5, 2);
   });
 
   it('flags the disliked times around sunrise, zenith and sunset', () => {

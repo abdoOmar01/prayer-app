@@ -1,5 +1,5 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import * as Haptics from 'expo-haptics';
+import { useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useT } from '../hooks';
 import { formatTime } from '../lib/format';
@@ -8,12 +8,14 @@ import { isPrayer, useSettings, type AlertMode } from '../store/settings';
 import { dateKey, useTracker, type PrayerMark } from '../store/tracker';
 import { useTheme } from '../theme';
 import { prayerLabel } from './NextPrayerCard';
+import { PickerModal } from './PickerModal';
 import { T, type IconName } from './ui';
 
-const PRAYER_CYCLE: AlertMode[] = ['azan', 'beep', 'silent', 'off'];
-const SUNRISE_CYCLE: AlertMode[] = ['beep', 'silent', 'off'];
+const PRAYER_MODES: AlertMode[] = ['azan', 'beep', 'silent', 'off'];
+const SUNRISE_MODES: AlertMode[] = ['beep', 'silent', 'off'];
+const MARKS: PrayerMark[] = ['onTime', 'late', 'missed'];
 
-export const ALERT_ICON: Record<AlertMode, IconName> = {
+const ALERT_ICON: Record<AlertMode, IconName> = {
   azan: 'volume-high',
   beep: 'notifications',
   silent: 'notifications-outline',
@@ -39,26 +41,18 @@ export function PrayerRow({
 }) {
   const t = useT();
   const c = useTheme();
+  const [picker, setPicker] = useState<'alert' | 'mark' | null>(null);
   const mode = useSettings((s) => s.alerts[event]);
   const setAlert = useSettings((s) => s.setAlert);
   useSettings((s) => s.timeFormat + String(s.arabicNumerals));
   const key = dateKey(day);
   const mark = useTracker((s) => (isPrayer(event) ? s.days[key]?.[event] : undefined));
-  const cycleMark = useTracker((s) => s.cycle);
+  const setMark = useTracker((s) => s.mark);
 
+  const name = prayerLabel(t, event, day);
   const highlighted = state === 'current' || state === 'next';
-  const cycle = event === 'sunrise' ? SUNRISE_CYCLE : PRAYER_CYCLE;
-
-  const onBell = () => {
-    void Haptics.selectionAsync();
-    setAlert(event, cycle[(cycle.indexOf(mode) + 1) % cycle.length]);
-  };
-  const onMark = () => {
-    if (!isPrayer(event)) return;
-    void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
-    cycleMark(key, event);
-  };
-
+  const notYet = state === 'upcoming' || state === 'next';
+  const textStyle = state === 'past' ? { color: c.muted } : undefined;
   const markColor = mark === 'onTime' ? c.success : mark === 'late' ? c.warn : mark === 'missed' ? c.danger : c.muted;
 
   return (
@@ -69,39 +63,76 @@ export function PrayerRow({
         highlighted && { backgroundColor: c.cardAlt, borderRadius: 12, borderBottomWidth: 0 },
       ]}
     >
-      <View style={[styles.dot, { backgroundColor: state === 'current' ? c.primary : state === 'next' ? c.accent : 'transparent' }]} />
-      <View style={{ flex: 1 }}>
-        <T weight={highlighted ? '700' : '500'} style={state === 'past' ? { color: c.muted } : undefined}>
-          {prayerLabel(t, event, day)}
+      <View style={styles.name}>
+        <T size={18} weight={highlighted ? '700' : '500'} style={textStyle}>
+          {name}
         </T>
+        {highlighted ? (
+          <View
+            style={[
+              styles.badge,
+              { borderColor: c.primary },
+              state === 'current' && { backgroundColor: c.primary },
+            ]}
+          >
+            <T size={12} weight="600" style={{ color: state === 'current' ? c.primaryText : c.primary }}>
+              {t(state === 'current' ? 'today.now' : 'today.next')}
+            </T>
+          </View>
+        ) : null}
       </View>
-      <T
-        weight={highlighted ? '700' : '500'}
-        style={[{ fontVariant: ['tabular-nums'] }, state === 'past' ? { color: c.muted } : undefined]}
-      >
+      <T size={18} weight={highlighted ? '700' : '500'} style={[{ fontVariant: ['tabular-nums'] }, textStyle]}>
         {formatTime(time)}
       </T>
       <Pressable
-        onPress={onBell}
+        onPress={() => setPicker('alert')}
         hitSlop={8}
         style={styles.icon}
-        accessibilityLabel={`${prayerLabel(t, event, day)}: ${t(`alert.${mode}`)}`}
+        accessibilityRole="button"
+        accessibilityLabel={`${t('alert.title', { prayer: name })}: ${t(`alert.${mode}`)}`}
       >
-        <Ionicons name={ALERT_ICON[mode]} size={20} color={mode === 'off' ? c.muted : c.primary} />
+        <Ionicons name={ALERT_ICON[mode]} size={22} color={mode === 'off' ? c.muted : c.primary} />
       </Pressable>
       {isPrayer(event) ? (
         <Pressable
-          onPress={onMark}
-          disabled={state === 'upcoming' || state === 'next'}
+          onPress={() => setPicker('mark')}
+          disabled={notYet}
           hitSlop={8}
-          style={[styles.icon, (state === 'upcoming' || state === 'next') && { opacity: 0.3 }]}
-          accessibilityLabel={mark ? t(`tracker.${mark}`) : t('tracker.tapHint')}
+          style={[styles.icon, notYet && { opacity: 0.3 }]}
+          accessibilityRole="button"
+          accessibilityLabel={`${t('notif.trackerTitle', { prayer: name })} ${t(`tracker.${mark ?? 'clear'}`)}`}
         >
-          <Ionicons name={mark ? MARK_ICON[mark] : 'ellipse-outline'} size={22} color={markColor} />
+          <Ionicons name={mark ? MARK_ICON[mark] : 'ellipse-outline'} size={24} color={markColor} />
         </Pressable>
       ) : (
         <View style={styles.icon} />
       )}
+
+      <PickerModal
+        visible={picker === 'alert'}
+        title={t('alert.title', { prayer: name })}
+        value={mode}
+        onSelect={(m: AlertMode) => setAlert(event, m)}
+        onClose={() => setPicker(null)}
+        options={(event === 'sunrise' ? SUNRISE_MODES : PRAYER_MODES).map((m) => ({
+          value: m,
+          label: t(`alert.${m}`),
+          icon: ALERT_ICON[m],
+        }))}
+      />
+      {isPrayer(event) ? (
+        <PickerModal
+          visible={picker === 'mark'}
+          title={t('notif.trackerTitle', { prayer: name })}
+          value={mark ?? 'clear'}
+          onSelect={(m: PrayerMark | 'clear') => setMark(key, event, m === 'clear' ? null : m)}
+          onClose={() => setPicker(null)}
+          options={[
+            ...MARKS.map((m) => ({ value: m, label: t(`tracker.${m}`), icon: MARK_ICON[m] })),
+            { value: 'clear' as const, label: t('tracker.clear'), icon: 'ellipse-outline' as const },
+          ]}
+        />
+      ) : null}
     </View>
   );
 }
@@ -110,10 +141,11 @@ const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
     alignItems: 'center',
-    paddingVertical: 13,
-    paddingHorizontal: 8,
+    paddingVertical: 14,
+    paddingHorizontal: 10,
     borderBottomWidth: StyleSheet.hairlineWidth,
   },
-  dot: { width: 6, height: 6, borderRadius: 3, marginEnd: 10 },
-  icon: { width: 36, alignItems: 'center' },
+  name: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 8 },
+  badge: { borderWidth: 1, borderRadius: 10, paddingHorizontal: 8, paddingVertical: 1 },
+  icon: { width: 38, alignItems: 'center' },
 });
