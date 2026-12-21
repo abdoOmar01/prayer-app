@@ -14,6 +14,9 @@ import { rescheduleAll } from '../lib/notifications/scheduler';
 import { useSettings } from '../store/settings';
 import { useTheme } from '../theme';
 
+// Show an error screen with a retry button instead of closing the app if a screen throws.
+export { ErrorBoundary } from 'expo-router';
+
 function useHydrated() {
   const [hydrated, setHydrated] = useState(useSettings.persist.hasHydrated());
   useEffect(() => {
