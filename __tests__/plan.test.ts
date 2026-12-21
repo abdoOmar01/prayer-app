@@ -1,5 +1,5 @@
 import type { TFunction } from 'i18next';
-import { IOS_MAX_PENDING, planNotifications, type PlanSettings } from '../src/lib/notifications/plan';
+import { IOS_MAX_PENDING, planNotifications, trackerPromptId, type PlanSettings } from '../src/lib/notifications/plan';
 import { migrateSettings } from '../src/store/settings';
 import { currentStreak, dateKey, missedTotal, type DayLog } from '../src/store/tracker';
 
@@ -105,6 +105,26 @@ describe('planNotifications', () => {
     const plan = planNotifications(now, { ...base, preciseAlarms: true, reminderMinutes: 5 }, 'android', t);
     expect(plan.filter((n) => n.kind === 'azan').every((n) => n.alarmClock)).toBe(true);
     expect(plan.filter((n) => n.kind === 'reminder').every((n) => !n.alarmClock)).toBe(true);
+  });
+
+  it('skips the "did you pray" prompt for prayers already marked', () => {
+    const s = { ...base, trackerPrompt: true };
+    const all = planNotifications(now, s, 'android', t).filter((n) => n.kind === 'tracker');
+    expect(all.map((n) => n.id)).toContain('20260618-track-dhuhr');
+
+    const logged: Record<string, DayLog> = { '2026-06-18': { dhuhr: 'onTime', asr: 'missed' } };
+    const ids = planNotifications(now, s, 'android', t, logged)
+      .filter((n) => n.kind === 'tracker')
+      .map((n) => n.id);
+    expect(ids).toHaveLength(all.length - 2);
+    expect(ids).not.toContain('20260618-track-dhuhr');
+    expect(ids).not.toContain('20260618-track-asr');
+    expect(ids).toContain('20260618-track-fajr');
+    expect(ids).toContain('20260619-track-dhuhr');
+  });
+
+  it('builds prompt ids that match the planned ones', () => {
+    expect(trackerPromptId('2026-06-18', 'isha')).toBe('20260618-track-isha');
   });
 });
 
