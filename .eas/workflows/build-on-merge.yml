@@ -1,0 +1,19 @@
+# Builds an installable Android APK on Expo's servers whenever main changes,
+# for example when a pull request is merged. Needs the GitHub repo linked to
+# the Expo project (expo.dev > project > GitHub). Run it by hand with:
+#   npx eas-cli@latest workflow:run .eas/workflows/build-on-merge.yml
+name: Build APK on merge
+
+on:
+  push:
+    branches: ['main']
+    paths:
+      - '**'
+      - '!**/*.md' # README-only changes don't need a build
+
+jobs:
+  build_android:
+    type: build
+    params:
+      platform: android
+      profile: preview # installable APK; use "production" for a Play Store AAB
