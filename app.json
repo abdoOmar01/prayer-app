@@ -8,14 +8,14 @@
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {
-      "bundleIdentifier": "app.prayertimes.mobile",
+      "bundleIdentifier": "com.abdoomar.prayertimes",
       "supportsTablet": true,
       "infoPlist": {
         "ITSAppUsesNonExemptEncryption": false
       }
     },
     "android": {
-      "package": "app.prayertimes.mobile",
+      "package": "com.abdoomar.prayertimes",
       "adaptiveIcon": {
         "backgroundColor": "#0F5C4D",
         "foregroundImage": "./assets/android-icon-foreground.png",
@@ -93,6 +93,12 @@
     ],
     "experiments": {
       "typedRoutes": true
+    },
+    "owner": "abdelrahmanomar228",
+    "extra": {
+      "eas": {
+        "projectId": "d58bd8b6-6ee8-4281-a0ab-672ccafc3c41"
+      }
     }
   }
 }
