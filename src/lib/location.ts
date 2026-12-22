@@ -19,9 +19,13 @@ async function describe(latitude: number, longitude: number) {
     : { name: `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`, countryCode: null };
 }
 
-async function currentPosition(): Promise<Location.LocationObject | null> {
+/**
+ * When Location Accuracy is off, Android can ask the user to turn it on. That
+ * is on by default, so it must be refused for any lookup the user didn't ask for.
+ */
+async function currentPosition(mayShowUserSettingsDialog: boolean): Promise<Location.LocationObject | null> {
   try {
-    return await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    return await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced, mayShowUserSettingsDialog });
   } catch {
     return Location.getLastKnownPositionAsync({ maxAge: 24 * 3600_000 });
   }
@@ -39,7 +43,7 @@ const toSaved = async ({ coords }: Location.LocationObject): Promise<SavedLocati
 export async function getGpsLocation(): Promise<SavedLocation | 'denied' | null> {
   const { granted } = await Location.requestForegroundPermissionsAsync();
   if (!granted) return 'denied';
-  const pos = await currentPosition();
+  const pos = await currentPosition(true);
   return pos && toSaved(pos);
 }
 
@@ -50,14 +54,15 @@ let lastCheck = 0;
 /**
  * Follows the user when they travel: if the saved location came from GPS and
  * permission is already given, updates it after a move of more than 10 km.
- * Never shows a permission prompt, and checks at most once an hour.
+ * Never shows a permission prompt or Android's Location Accuracy dialog, and
+ * checks at most once an hour.
  */
 export async function refreshGpsLocation(): Promise<void> {
   if (useSettings.getState().location?.source !== 'gps' || Date.now() - lastCheck < CHECK_EVERY_MS) return;
   lastCheck = Date.now();
   try {
     if (!(await Location.getForegroundPermissionsAsync()).granted) return;
-    const pos = await currentPosition();
+    const pos = await currentPosition(false);
     const saved = useSettings.getState().location;
     if (!pos || saved?.source !== 'gps' || distanceKm(saved, pos.coords) < MOVED_KM) return;
     const next = await toSaved(pos);
