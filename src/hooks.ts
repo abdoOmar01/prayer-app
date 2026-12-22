@@ -1,24 +1,41 @@
 import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
+import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
 import { calcContextFor, ramadanActive } from './lib/context';
 import { toHijri } from './lib/hijri';
 import { getPrayerStatus } from './lib/prayerWindows';
 import { useSettings } from './store/settings';
 
-/** Current time, refreshed every `intervalMs` and when the app returns to the foreground. */
-export function useNow(intervalMs = 1000): Date {
+/**
+ * Current time, refreshed on the clock (every full second, minute, …) and when
+ * the app returns to the foreground. Stops while `active` is false.
+ */
+export function useNow(intervalMs = 1000, active = true): Date {
   const [now, setNow] = useState(() => new Date());
   useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), intervalMs);
-    const sub = AppState.addEventListener('change', (s) => s === 'active' && setNow(new Date()));
+    if (!active) return;
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      setNow(new Date());
+      // A few ms late, so a tick meant for 12:00 never reads 11:59:59.
+      timer = setTimeout(tick, intervalMs - (Date.now() % intervalMs) + 5);
+    };
+    timer = setTimeout(tick, 0);
+    const sub = AppState.addEventListener('change', (s) => {
+      clearTimeout(timer);
+      if (s === 'active') tick();
+    });
     return () => {
-      clearInterval(id);
+      clearTimeout(timer);
       sub.remove();
     };
-  }, [intervalMs]);
+  }, [intervalMs, active]);
   return now;
 }
+
+/** Current time to the minute, for screens: prayer times always start on a full minute. */
+export const useMinute = () => useNow(60_000, useIsFocused());
 
 export function useCalcSettings() {
   const location = useSettings((s) => s.location);
@@ -28,7 +45,7 @@ export function useCalcSettings() {
   return useMemo(() => ({ location, calc, ramadan, hijriOffset }), [location, calc, ramadan, hijriOffset]);
 }
 
-/** Live prayer status (current window, next prayer, countdown), or null without a location. */
+/** Prayer status at `now` (current window, next prayer), or null without a location. */
 export function usePrayerStatus(now: Date) {
   const s = useCalcSettings();
   return useMemo(() => {

@@ -1,5 +1,6 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
 import type { ComponentProps, ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import {
   I18nManager,
   Pressable,
@@ -35,7 +36,9 @@ export function Screen({
   return (
     <SafeAreaView style={{ flex: 1, backgroundColor: c.bg }} edges={inStack ? ['left', 'right'] : ['top', 'left', 'right']}>
       {scroll ? (
-        <ScrollView contentContainerStyle={[inner, { paddingBottom: 32 }]}>{children}</ScrollView>
+        <ScrollView contentContainerStyle={[inner, { paddingBottom: 32 }]} keyboardShouldPersistTaps="handled">
+          {children}
+        </ScrollView>
       ) : (
         <View style={[{ flex: 1 }, inner]}>{children}</View>
       )}
@@ -54,23 +57,34 @@ export function T({
   children,
   style,
   muted,
+  color,
   size = 16,
   weight,
   numberOfLines,
+  onPress,
 }: {
   children: ReactNode;
   style?: StyleProp<TextStyle>;
   muted?: boolean;
+  /** A theme color; `style` can still override it. */
+  color?: 'primary' | 'primaryText' | 'success' | 'warn' | 'danger' | 'accent';
   size?: number;
   weight?: FontWeight;
   numberOfLines?: number;
+  onPress?: () => void;
 }) {
   const c = useTheme();
   const font = useUiFont();
   return (
     <Text
       numberOfLines={numberOfLines}
-      style={[{ color: muted ? c.muted : c.text, fontSize: size, textAlign: 'left' }, font(weight), style]}
+      onPress={onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
+      style={[
+        { color: color ? c[color] : muted ? c.muted : c.text, fontSize: size, textAlign: 'left' },
+        font(weight),
+        style,
+      ]}
     >
       {children}
     </Text>
@@ -94,13 +108,19 @@ export function Button({
   onPress,
   icon,
   variant = 'primary',
+  compact = false,
   disabled,
   style,
+  accessibilityLabel,
 }: {
   title: string;
   onPress: () => void;
   icon?: IconName;
   variant?: 'primary' | 'secondary' | 'ghost';
+  /** Smaller, for buttons inside a list row. */
+  compact?: boolean;
+  /** For screen readers, when the title alone isn't clear. */
+  accessibilityLabel?: string;
   disabled?: boolean;
   style?: StyleProp<ViewStyle>;
 }) {
@@ -111,19 +131,59 @@ export function Button({
   return (
     <Pressable
       accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel}
       disabled={disabled}
       onPress={onPress}
+      hitSlop={compact ? 4 : undefined}
       style={({ pressed }) => [
         styles.button,
+        compact && styles.compact,
         { backgroundColor: bg, opacity: disabled ? 0.5 : pressed ? 0.8 : 1 },
         style,
       ]}
     >
       {icon && <Ionicons name={icon} size={18} color={fg} />}
-      <Text style={[{ color: fg, fontSize: 16 }, font('600')]}>{title}</Text>
+      <Text style={[{ color: fg, fontSize: compact ? 14 : 16 }, font('600')]}>{title}</Text>
     </Pressable>
   );
 }
+
+/** A round button with only an icon, so `label` is what screen readers say. */
+export function IconButton({
+  icon,
+  label,
+  onPress,
+  disabled,
+  filled = true,
+}: {
+  icon: IconName;
+  label: string;
+  onPress: () => void;
+  disabled?: boolean;
+  filled?: boolean;
+}) {
+  const c = useTheme();
+  return (
+    <Pressable
+      onPress={onPress}
+      disabled={disabled}
+      hitSlop={8}
+      accessibilityRole="button"
+      accessibilityLabel={label}
+      style={({ pressed }) => [
+        styles.iconButton,
+        filled && { backgroundColor: c.cardAlt },
+        { opacity: disabled ? 0.35 : pressed ? 0.6 : 1 },
+      ]}
+    >
+      <Ionicons name={icon} size={filled ? 18 : 22} color={c.primary} />
+    </Pressable>
+  );
+}
+
+/** Arrows for the previous and next item, pointing the right way in Arabic. */
+export const prevIcon = (): IconName => (I18nManager.isRTL ? 'chevron-forward' : 'chevron-back');
+export const nextIcon = (): IconName => (I18nManager.isRTL ? 'chevron-back' : 'chevron-forward');
 
 /** A tappable settings-style row. */
 export function Row({
@@ -146,6 +206,7 @@ export function Row({
     <Pressable
       onPress={onPress}
       disabled={!onPress}
+      accessibilityRole={onPress ? 'button' : undefined}
       style={({ pressed }) => [styles.row, { borderColor: c.border, opacity: pressed ? 0.7 : 1 }]}
     >
       {icon && <Ionicons name={icon} size={20} color={c.primary} style={{ marginEnd: 12 }} />}
@@ -165,7 +226,7 @@ export function Row({
       {right}
       {onPress && !right ? (
         <Ionicons
-          name={I18nManager.isRTL ? 'chevron-back' : 'chevron-forward'}
+          name={nextIcon()}
           size={18}
           color={c.muted}
           style={{ marginStart: 6 }}
@@ -241,35 +302,30 @@ export function Segmented<V extends string | number>({
 
 /** − value + control for small integers. */
 export function Stepper({
+  label,
   value,
   onChange,
   min = -30,
   max = 30,
   format = String,
 }: {
+  /** What is being changed, for screen readers. */
+  label: string;
   value: number;
   onChange: (v: number) => void;
   min?: number;
   max?: number;
   format?: (v: number) => string;
 }) {
-  const c = useTheme();
-  const btn = (delta: number, icon: IconName) => (
-    <Pressable
-      hitSlop={8}
-      onPress={() => onChange(Math.min(max, Math.max(min, value + delta)))}
-      style={[styles.stepBtn, { backgroundColor: c.cardAlt }]}
-    >
-      <Ionicons name={icon} size={18} color={c.primary} />
-    </Pressable>
-  );
+  const { t } = useTranslation();
+  const step = (delta: number) => onChange(Math.min(max, Math.max(min, value + delta)));
   return (
     <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
-      {btn(-1, 'remove')}
+      <IconButton icon="remove" label={`${label}: ${t('common.less')}`} onPress={() => step(-1)} disabled={value <= min} />
       <T style={{ minWidth: 34, textAlign: 'center' }} weight="600">
         {format(value)}
       </T>
-      {btn(1, 'add')}
+      <IconButton icon="add" label={`${label}: ${t('common.more')}`} onPress={() => step(1)} disabled={value >= max} />
     </View>
   );
 }
@@ -294,6 +350,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: 18,
     borderRadius: radius.sm,
   },
+  compact: { paddingVertical: 8, paddingHorizontal: 12 },
   row: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -302,5 +359,5 @@ const styles = StyleSheet.create({
   },
   segmented: { flexDirection: 'row', borderRadius: radius.sm, padding: 3 },
   segment: { flex: 1, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 6, borderRadius: 8 },
-  stepBtn: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  iconButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
 });

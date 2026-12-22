@@ -33,11 +33,14 @@ export function PrayerRow({
   time,
   state,
   day,
+  started,
 }: {
   event: DayEvent;
   time: Date;
   state: 'past' | 'current' | 'next' | 'upcoming';
   day: Date;
+  /** Prayers that haven't started can't be marked. */
+  started: boolean;
 }) {
   const t = useT();
   const c = useTheme();
@@ -51,7 +54,6 @@ export function PrayerRow({
 
   const name = prayerLabel(t, event, day);
   const highlighted = state === 'current' || state === 'next';
-  const notYet = state === 'upcoming' || state === 'next';
   const textStyle = state === 'past' ? { color: c.muted } : undefined;
   const markColor = mark === 'onTime' ? c.success : mark === 'late' ? c.warn : mark === 'missed' ? c.danger : c.muted;
 
@@ -96,9 +98,9 @@ export function PrayerRow({
       {isPrayer(event) ? (
         <Pressable
           onPress={() => setPicker('mark')}
-          disabled={notYet}
+          disabled={!started}
           hitSlop={8}
-          style={[styles.icon, notYet && { opacity: 0.3 }]}
+          style={[styles.icon, !started && { opacity: 0.3 }]}
           accessibilityRole="button"
           accessibilityLabel={`${t('notif.trackerTitle', { prayer: name })} ${t(`tracker.${mark ?? 'clear'}`)}`}
         >

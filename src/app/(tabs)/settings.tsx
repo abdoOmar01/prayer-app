@@ -1,21 +1,17 @@
 import Constants from 'expo-constants';
 import * as IntentLauncher from 'expo-intent-launcher';
-import * as Notifications from 'expo-notifications';
-import { router, useFocusEffect } from 'expo-router';
-import { useCallback, useState } from 'react';
+import { router } from 'expo-router';
+import { useState } from 'react';
 import { Alert, Linking, Platform, View } from 'react-native';
+import { Brand } from '../../components/Brand';
 import { PickerModal } from '../../components/PickerModal';
 import { Button, Card, Row, Screen, SectionTitle, Segmented, Stepper, T, ToggleRow } from '../../components/ui';
 import { useT } from '../../hooks';
-import { formatHijri, num } from '../../lib/format';
+import { formatHijri, formatMinutes, num } from '../../lib/format';
 import { toHijri } from '../../lib/hijri';
 import { resolveMethod } from '../../lib/prayerTimes';
-import {
-  exactAlarmGranted,
-  requestExactAlarm,
-  requestNotificationPermission,
-  scheduleTestAzan,
-} from '../../lib/notifications/scheduler';
+import { requestNotificationPermission, scheduleTestAzan } from '../../lib/notifications/scheduler';
+import { useAlertPermissions } from '../../lib/notifications/usePermissions';
 import { AZAN_VOICES, hasFajrRecording } from '../../lib/sounds';
 import { DAY_EVENTS, METHODS, type DayEvent, type HighLatRule, type Method } from '../../lib/types';
 import { useSettings, type AlertMode, type Language } from '../../store/settings';
@@ -30,15 +26,7 @@ export default function SettingsScreen() {
   const t = useT();
   const s = useSettings();
   const [picker, setPicker] = useState<Picker>(null);
-  const [notifGranted, setNotifGranted] = useState(true);
-  const [exactGranted, setExactGranted] = useState(true);
-
-  useFocusEffect(
-    useCallback(() => {
-      void Notifications.getPermissionsAsync().then((p) => setNotifGranted(p.granted));
-      void exactAlarmGranted().then(setExactGranted);
-    }, []),
-  );
+  const permissions = useAlertPermissions();
 
   const changeLanguage = (language: Language) => {
     if (language === s.language) return;
@@ -91,8 +79,8 @@ export default function SettingsScreen() {
           value={s.timeFormat}
           onChange={(timeFormat) => s.set({ timeFormat })}
           options={[
-            { value: '12h', label: num('12h') },
-            { value: '24h', label: num('24h') },
+            { value: '12h', label: t('settings.hours', { n: num(12) }) },
+            { value: '24h', label: t('settings.hours', { n: num(24) }) },
           ]}
         />
         <ToggleRow
@@ -138,6 +126,7 @@ export default function SettingsScreen() {
             label={t(`prayers.${e}`)}
             right={
               <Stepper
+                label={t(`prayers.${e}`)}
                 value={s.calc.adjustments[e]}
                 format={signed}
                 onChange={(v) => s.setCalc({ adjustments: { ...s.calc.adjustments, [e]: v } })}
@@ -150,23 +139,15 @@ export default function SettingsScreen() {
       {/* Notifications */}
       <SectionTitle>{t('settings.notifications')}</SectionTitle>
       <Card>
-        {!notifGranted ? (
-          <Row
-            icon="warning-outline"
-            label={t('settings.notifPermission')}
-            onPress={async () => {
-              const granted = await requestNotificationPermission();
-              setNotifGranted(granted);
-              if (!granted) void Linking.openSettings();
-            }}
-          />
+        {!permissions.notifications ? (
+          <Row icon="warning-outline" label={t('settings.notifPermission')} onPress={permissions.allowNotifications} />
         ) : null}
-        {Platform.OS === 'android' && !exactGranted ? (
+        {!permissions.exact ? (
           <Row
             icon="alarm-outline"
             label={t('settings.exactAlarm')}
             hint={t('settings.exactAlarmHint')}
-            onPress={async () => setExactGranted(await requestExactAlarm())}
+            onPress={permissions.allowExact}
           />
         ) : null}
 
@@ -193,7 +174,7 @@ export default function SettingsScreen() {
         ) : null}
         <Row
           label={t('settings.reminder')}
-          value={s.reminderMinutes ? t('common.minutes', { count: s.reminderMinutes }) : t('common.off')}
+          value={s.reminderMinutes ? formatMinutes(s.reminderMinutes) : t('common.off')}
           onPress={() => setPicker('reminder')}
         />
         {Platform.OS === 'android' ? (
@@ -235,7 +216,16 @@ export default function SettingsScreen() {
         <Row
           label={t('settings.hijriOffset')}
           hint={formatHijri(toHijri(new Date(), s.hijriOffset))}
-          right={<Stepper value={s.hijriOffset} min={-2} max={2} format={signed} onChange={(hijriOffset) => s.set({ hijriOffset })} />}
+          right={
+            <Stepper
+              label={t('settings.hijriOffset')}
+              value={s.hijriOffset}
+              min={-2}
+              max={2}
+              format={signed}
+              onChange={(hijriOffset) => s.set({ hijriOffset })}
+            />
+          }
         />
         <T weight="600" style={{ marginTop: 14, marginBottom: 8 }}>{t('settings.ramadan')}</T>
         <Segmented
@@ -251,6 +241,7 @@ export default function SettingsScreen() {
           label={t('settings.imsak')}
           right={
             <Stepper
+              label={t('settings.imsak')}
               value={s.imsakMinutes}
               min={0}
               max={30}
@@ -276,7 +267,9 @@ export default function SettingsScreen() {
       {/* About */}
       <SectionTitle>{t('settings.about')}</SectionTitle>
       <Card>
-        <T muted size={14}>{t('settings.aboutText')}</T>
+        <Brand />
+        <T muted size={14} style={{ marginTop: 16 }}>{t('settings.aboutText')}</T>
+        <T muted size={12} style={{ marginTop: 8 }}>{t('settings.credits')}</T>
         <T muted size={12} style={{ marginTop: 8 }}>
           {t('appName')} {Constants.expoConfig?.version ?? ''}
         </T>
@@ -312,7 +305,7 @@ export default function SettingsScreen() {
         onSelect={(reminderMinutes: number) => s.set({ reminderMinutes })}
         options={[0, 5, 10, 15, 20, 30].map((m) => ({
           value: m,
-          label: m ? t('common.minutes', { count: m }) : t('common.off'),
+          label: m ? formatMinutes(m) : t('common.off'),
         }))}
       />
       <PickerModal

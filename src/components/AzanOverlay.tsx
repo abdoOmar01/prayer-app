@@ -24,7 +24,7 @@ export function AzanOverlay() {
               <T size={24} weight="700" style={{ textAlign: 'center', marginTop: 8 }}>
                 {t('azan.playing', { prayer: prayerLabel(t, active.event, new Date()) })}
               </T>
-              {active.withAudio ? (
+              {active.playing ? (
                 <Button title={t('common.stop')} icon="stop" onPress={stop} style={{ marginTop: 20 }} />
               ) : null}
               <T muted size={14} weight="700" style={{ marginTop: 24 }}>
