@@ -1,17 +1,21 @@
 {
   "expo": {
-    "name": "Prayer Times",
+    "name": "Qurrah",
     "slug": "prayer-times",
     "scheme": "prayertimes",
     "version": "1.0.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
+    "locales": {
+      "ar": "./locales/ar.json"
+    },
     "ios": {
       "bundleIdentifier": "com.abdoomar.prayertimes",
       "supportsTablet": true,
       "infoPlist": {
-        "ITSAppUsesNonExemptEncryption": false
+        "ITSAppUsesNonExemptEncryption": false,
+        "CFBundleAllowMixedLocalizations": true
       }
     },
     "android": {

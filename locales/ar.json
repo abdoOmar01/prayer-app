@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "قُرَّة",
+    "NSLocationWhenInUseUsageDescription": "يُستخدم موقعك لحساب مواقيت الصلاة واتجاه القبلة، ويبقى على جهازك."
+  },
+  "android": {
+    "app_name": "قُرَّة"
+  }
+}
