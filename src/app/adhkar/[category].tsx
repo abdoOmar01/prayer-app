@@ -2,13 +2,14 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Haptics from 'expo-haptics';
 import { Stack, useLocalSearchParams } from 'expo-router';
 import { useRef, useState } from 'react';
-import { FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { FlatList, I18nManager, Pressable, StyleSheet, Text, View } from 'react-native';
 import { ProgressRing } from '../../components/ProgressRing';
-import { Segmented, T } from '../../components/ui';
-import { ADHKAR, adhkarAfter, sourceLabel, type AdhkarCategory, type Dhikr } from '../../data/adhkar';
+import { IconButton, Segmented, T } from '../../components/ui';
+import { ADHKAR, adhkarAfter, adhkarKey, sourceLabel, type AdhkarCategory, type Dhikr } from '../../data/adhkar';
 import { usePrayerStatus, useT } from '../../hooks';
 import { num } from '../../lib/format';
 import { PRAYERS, type Prayer } from '../../lib/types';
+import { countsOn, useAdhkar } from '../../store/adhkar';
 import { useSettings } from '../../store/settings';
 import { fonts, radius, useTheme } from '../../theme';
 
@@ -27,15 +28,20 @@ export default function AdhkarCategoryScreen() {
   const byPrayer = category === 'afterPrayer';
   const list = byPrayer ? adhkarAfter(prayer) : (ADHKAR[category] ?? []);
 
-  const [counts, setCounts] = useState<Record<string, number>>({});
-  const keyOf = (d: Dhikr) => (byPrayer ? `${prayer}-${d.id}` : d.id);
+  const counts = useAdhkar(countsOn(openedAt));
+  const setCount = useAdhkar((s) => s.setCount);
+  const reset = useAdhkar((s) => s.reset);
+  const keyOf = (d: Dhikr) => adhkarKey(d, byPrayer ? prayer : undefined);
   const countOf = (d: Dhikr) => counts[keyOf(d)] ?? 0;
   const done = list.filter((d) => countOf(d) >= d.count).length;
 
   const listRef = useRef<FlatList<Dhikr>>(null);
   const tap = (item: Dhikr, index: number) => {
-    const n = Math.min(item.count, countOf(item) + 1);
-    setCounts((prev) => ({ ...prev, [keyOf(item)]: n }));
+    // Read the store, not this render: quick taps can arrive before the screen updates.
+    const saved = countsOn(openedAt)(useAdhkar.getState())[keyOf(item)] ?? 0;
+    if (saved >= item.count) return;
+    const n = saved + 1;
+    setCount(keyOf(item), n, openedAt);
     if (n < item.count) return void Haptics.impactAsync(Haptics.ImpactFeedbackStyle.Light);
     void Haptics.notificationAsync(Haptics.NotificationFeedbackType.Success);
     if (index + 1 < list.length) {
@@ -64,6 +70,9 @@ export default function AdhkarCategoryScreen() {
           <T muted size={13} style={{ flex: 1 }} numberOfLines={1}>
             {t('adhkar.tapToCount')}
           </T>
+          {done > 0 ? (
+            <IconButton icon="refresh" label={t('adhkar.resetAll')} onPress={() => reset(list.map(keyOf))} />
+          ) : null}
           <FontSizeButtons />
         </View>
         <View style={[styles.track, { backgroundColor: c.ring }]}>
@@ -88,7 +97,7 @@ export default function AdhkarCategoryScreen() {
             dhikr={item}
             count={countOf(item)}
             onTap={() => tap(item, index)}
-            onReset={() => setCounts((prev) => ({ ...prev, [keyOf(item)]: 0 }))}
+            onReset={() => reset([keyOf(item)])}
           />
         )}
       />
@@ -102,26 +111,21 @@ function FontSizeButtons() {
   const size = useSettings((s) => s.adhkarFontSize);
   const set = useSettings((s) => s.set);
   const index = Math.max(0, FONT_SIZES.indexOf(size));
-  const button = (step: 1 | -1, icon: 'remove' | 'add', label: string) => {
-    const target = FONT_SIZES[index + step];
-    return (
-      <Pressable
-        onPress={() => set({ adhkarFontSize: target })}
-        disabled={target === undefined}
-        hitSlop={6}
-        accessibilityRole="button"
-        accessibilityLabel={label}
-        style={[styles.sizeButton, { backgroundColor: c.cardAlt, opacity: target === undefined ? 0.4 : 1 }]}
-      >
-        <Ionicons name={icon} size={18} color={c.primary} />
-      </Pressable>
-    );
-  };
   return (
     <View style={styles.sizes}>
-      {button(-1, 'remove', t('adhkar.smaller'))}
+      <IconButton
+        icon="remove"
+        label={t('adhkar.smaller')}
+        disabled={index === 0}
+        onPress={() => set({ adhkarFontSize: FONT_SIZES[index - 1] })}
+      />
       <Ionicons name="text" size={18} color={c.muted} />
-      {button(1, 'add', t('adhkar.larger'))}
+      <IconButton
+        icon="add"
+        label={t('adhkar.larger')}
+        disabled={index === FONT_SIZES.length - 1}
+        onPress={() => set({ adhkarFontSize: FONT_SIZES[index + 1] })}
+      />
     </View>
   );
 }
@@ -147,6 +151,8 @@ function DhikrCard({
     <Pressable
       onPress={complete ? undefined : onTap}
       onLongPress={onReset}
+      accessibilityRole="button"
+      accessibilityHint={t('adhkar.tapToCount')}
       style={({ pressed }) => [
         styles.card,
         {
@@ -211,8 +217,8 @@ const styles = StyleSheet.create({
   track: { height: 6, borderRadius: 3, overflow: 'hidden' },
   fill: { height: 6, borderRadius: 3 },
   sizes: { flexDirection: 'row', alignItems: 'center', gap: 8 },
-  sizeButton: { width: 32, height: 32, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
   card: { borderWidth: 1, borderRadius: radius.md, padding: 16, marginBottom: 12 },
-  arabic: { textAlign: 'right', writingDirection: 'rtl' },
+  // In a right-to-left layout React Native swaps left and right, so 'left' is the right-hand side.
+  arabic: { textAlign: I18nManager.isRTL ? 'left' : 'right', writingDirection: 'rtl' },
   footer: { flexDirection: 'row', alignItems: 'center', marginTop: 14, gap: 10 },
 });

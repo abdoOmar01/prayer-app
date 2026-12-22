@@ -1,7 +1,7 @@
 import type { TFunction } from 'i18next';
 import { IOS_MAX_PENDING, planNotifications, trackerPromptId, type PlanSettings } from '../src/lib/notifications/plan';
 import { migrateSettings } from '../src/store/settings';
-import { currentStreak, dateKey, missedTotal, type DayLog } from '../src/store/tracker';
+import { currentStreak, dateKey, migrateTracker, useTracker, type DayLog } from '../src/store/tracker';
 
 jest.mock('../src/lib/sounds', () => ({
   BEEP_SOUND: 'beep.wav',
@@ -32,6 +32,7 @@ const base: PlanSettings = {
   suhoorAlert: true,
   trackerPrompt: false,
   adhkarReminders: false,
+  arabicNumerals: false,
 };
 
 // Thursday 2026-06-18, 00:30 local: every prayer of the day is still ahead.
@@ -123,6 +124,28 @@ describe('planNotifications', () => {
     expect(ids).toContain('20260619-track-dhuhr');
   });
 
+  it("keeps last night's Isha when it falls after midnight", () => {
+    // Far enough west of the device's time zone that Isha comes after its midnight.
+    const longitude = -now.getTimezoneOffset() / 4 - 55;
+    const s = { ...base, location: { ...base.location!, latitude: 45, longitude }, trackerPrompt: true };
+    const justAfterMidnight = new Date(2026, 5, 18, 0, 5);
+    const plan = planNotifications(justAfterMidnight, s, 'android', t);
+    expect(plan.find((n) => n.data.event === 'isha')).toMatchObject({ id: '20260617-isha' });
+    expect(plan.find((n) => n.data.event === 'isha')!.date.getDate()).toBe(18);
+    const prompt = plan.find((n) => n.id === '20260617-track-isha')!;
+    expect(prompt.data.day).toBe('2026-06-17');
+    // Never asked before Isha has begun.
+    expect(prompt.date.getTime()).toBeGreaterThan(plan.find((n) => n.data.event === 'isha')!.date.getTime());
+  });
+
+  it('tells taps what to open, and writes numbers the way the user reads them', () => {
+    const s = { ...base, adhkarReminders: true, trackerPrompt: true, reminderMinutes: 5, arabicNumerals: true };
+    const plan = planNotifications(now, s, 'android', t);
+    expect(plan.filter((n) => n.kind === 'adhkar').slice(0, 2).map((n) => n.data.category)).toEqual(['morning', 'evening']);
+    expect(plan.find((n) => n.id === '20260618-track-asr')!.data.day).toBe('2026-06-18');
+    expect(plan.find((n) => n.kind === 'reminder')!.title).toContain('duration.minutes.few|٥');
+  });
+
   it('builds prompt ids that match the planned ones', () => {
     expect(trackerPromptId('2026-06-18', 'isha')).toBe('20260618-track-isha');
   });
@@ -150,7 +173,37 @@ describe('tracker helpers', () => {
     expect(currentStreak(days, today)).toBe(1);
   });
 
-  it('totals missed prayers', () => {
-    expect(missedTotal({ a: { fajr: 'missed', isha: 'missed' }, b: { asr: 'missed', dhuhr: 'onTime' } })).toBe(3);
+  it('moves v1 qada to a count per prayer, taking the oldest missed prayers as made up', () => {
+    const days: Record<string, DayLog> = {
+      '2026-06-02': { fajr: 'missed', asr: 'late' },
+      '2026-06-01': { fajr: 'missed', isha: 'missed' },
+    };
+    expect(migrateTracker({ days, qadaDone: 1 }, 1)).toEqual({
+      days,
+      qada: { fajr: 1, dhuhr: 0, asr: 0, maghrib: 0, isha: 1 },
+    });
+    expect(migrateTracker({ days, qadaDone: 9 }, 1).qada.fajr).toBe(0);
+    expect(migrateTracker({}, 1).qada.isha).toBe(0);
+  });
+
+  it('keeps the qada count in step with missed marks, never below zero', () => {
+    const { mark, cycle, adjustQada, addQadaDays } = useTracker.getState();
+    const fajr = () => useTracker.getState().qada.fajr;
+    mark('2026-06-01', 'fajr', 'missed');
+    mark('2026-06-01', 'fajr', 'missed');
+    expect(fajr()).toBe(1);
+
+    // Made up, then the mark is corrected: the next missed prayer must still count.
+    adjustQada('fajr', -1);
+    mark('2026-06-01', 'fajr', 'onTime');
+    expect(fajr()).toBe(0);
+    mark('2026-06-02', 'fajr', 'missed');
+    expect(fajr()).toBe(1);
+    cycle('2026-06-02', 'fajr');
+    expect(useTracker.getState().days['2026-06-02']).toEqual({});
+    expect(fajr()).toBe(0);
+
+    addQadaDays(30);
+    expect(useTracker.getState().qada).toEqual({ fajr: 30, dhuhr: 30, asr: 30, maghrib: 30, isha: 30 });
   });
 });

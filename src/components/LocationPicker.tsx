@@ -1,80 +1,138 @@
-import { useState } from 'react';
-import { ActivityIndicator, StyleSheet, TextInput, View } from 'react-native';
+import Ionicons from '@expo/vector-icons/Ionicons';
+import { useDeferredValue, useMemo, useState } from 'react';
+import { ActivityIndicator, Keyboard, StyleSheet, TextInput, View } from 'react-native';
 import { useT } from '../hooks';
-import { getGpsLocation, searchCity } from '../lib/location';
-import type { SavedLocation } from '../store/settings';
+import { cityLabel, searchCities, type City } from '../lib/cities';
+import { geocodePlace, getGpsLocation } from '../lib/location';
+import { useSettings, type SavedLocation } from '../store/settings';
 import { useTheme, useUiFont } from '../theme';
-import { Button, T } from './ui';
+import { Button, Card, Row, T } from './ui';
 
-/** Shared by onboarding and settings: GPS button + city search. */
+/** Shared by onboarding and settings: GPS button + city search, which works offline and without permission. */
 export function LocationPicker({ onPicked }: { onPicked: (loc: SavedLocation) => void }) {
   const t = useT();
   const c = useTheme();
   const font = useUiFont();
+  const language = useSettings((s) => s.language);
   const [query, setQuery] = useState('');
   const [busy, setBusy] = useState<'gps' | 'search' | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const useGps = async () => {
-    setBusy('gps');
+  // Deferred, so typing stays smooth while the list is searched.
+  const searched = useDeferredValue(query.trim());
+  const cities = useMemo(() => searchCities(searched, language), [searched, language]);
+
+  const run = async (kind: 'gps' | 'search', work: () => Promise<void>, failed: string) => {
+    setBusy(kind);
     setError(null);
     try {
-      const loc = await getGpsLocation();
-      if (loc) onPicked(loc);
-      else setError(t('onboarding.locationFailed'));
+      await work();
     } catch {
-      setError(t('onboarding.locationFailed'));
+      setError(failed);
     } finally {
       setBusy(null);
     }
   };
 
-  const search = async () => {
-    setBusy('search');
-    setError(null);
-    try {
-      const loc = await searchCity(query);
-      if (loc) onPicked(loc);
-      else setError(t('settings.noResults'));
-    } catch {
-      setError(t('onboarding.locationFailed'));
-    } finally {
-      setBusy(null);
-    }
+  const locate = () =>
+    run(
+      'gps',
+      async () => {
+        const loc = await getGpsLocation();
+        if (loc === 'denied') setError(t('settings.locationDenied'));
+        else if (loc) onPicked(loc);
+        else setError(t('onboarding.locationFailed'));
+      },
+      t('onboarding.locationFailed'),
+    );
+
+  const pickCity = (city: City) => {
+    Keyboard.dismiss();
+    onPicked({
+      latitude: city.latitude,
+      longitude: city.longitude,
+      name: cityLabel(city, language),
+      countryCode: city.countryCode,
+      source: 'manual',
+      updatedAt: Date.now(),
+    });
   };
+
+  const searchOnline = () =>
+    run(
+      'search',
+      async () => {
+        const loc = await geocodePlace(query);
+        if (loc) onPicked(loc);
+        else setError(t('settings.noResults'));
+      },
+      t('settings.searchFailed'),
+    );
 
   return (
     <View style={{ gap: 12 }}>
-      <Button title={t('settings.useGps')} icon="navigate" onPress={useGps} disabled={!!busy} />
+      <Button title={t('settings.useGps')} icon="navigate" onPress={locate} disabled={!!busy} />
       {busy === 'gps' ? (
         <View style={styles.busy}>
           <ActivityIndicator color={c.primary} />
           <T muted>{t('onboarding.locating')}</T>
         </View>
       ) : null}
+      {error ? <T color="danger">{error}</T> : null}
       <T muted style={{ textAlign: 'center' }}>
         {t('onboarding.orSearch')}
       </T>
-      <View style={styles.searchRow}>
+      <View style={[styles.search, { borderColor: c.border, backgroundColor: c.card }]}>
+        <Ionicons name="search" size={18} color={c.muted} />
         <TextInput
           value={query}
-          onChangeText={setQuery}
+          onChangeText={(text) => {
+            setQuery(text);
+            setError(null);
+          }}
           placeholder={t('settings.searchPlaceholder')}
           placeholderTextColor={c.muted}
+          accessibilityLabel={t('settings.searchCity')}
+          autoCorrect={false}
           returnKeyType="search"
-          onSubmitEditing={search}
-          style={[styles.input, { borderColor: c.border, color: c.text, backgroundColor: c.card }, font()]}
+          onSubmitEditing={() => cities.length === 1 && pickCity(cities[0])}
+          style={[styles.input, { color: c.text }, font()]}
         />
-        <Button title="" icon="search" onPress={search} disabled={!!busy || !query.trim()} style={{ paddingHorizontal: 16 }} />
       </View>
+      {cities.length ? (
+        <Card style={{ paddingVertical: 4 }}>
+          {cities.map((city) => (
+            <Row key={city.id} icon="location-outline" label={city.name} value={city.country} onPress={() => pickCity(city)} />
+          ))}
+        </Card>
+      ) : searched.length > 1 ? (
+        <>
+          <T muted style={{ textAlign: 'center' }}>
+            {t('settings.noResults')}
+          </T>
+          <Button
+            title={t('settings.searchPhone', { query: searched })}
+            icon="globe-outline"
+            variant="secondary"
+            onPress={searchOnline}
+            disabled={!!busy}
+          />
+        </>
+      ) : null}
       {busy === 'search' ? <ActivityIndicator color={c.primary} /> : null}
-      {error ? <T style={{ color: c.danger }}>{error}</T> : null}
     </View>
   );
 }
 
 const styles = StyleSheet.create({
   busy: { flexDirection: 'row', gap: 8, alignItems: 'center', justifyContent: 'center' },
-  searchRow: { flexDirection: 'row', gap: 8 },
-  input: { flex: 1, borderWidth: 1, borderRadius: 10, paddingHorizontal: 12, fontSize: 16, minHeight: 48 },
+  search: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderRadius: 10,
+    paddingHorizontal: 12,
+  },
+  input: { flex: 1, minWidth: 0, fontSize: 16, minHeight: 48 },
 });

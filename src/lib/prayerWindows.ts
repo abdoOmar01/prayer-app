@@ -75,12 +75,14 @@ export function getPrayerStatus(now: Date, ctx: CalcContext): PrayerStatus {
   const t = now.getTime();
 
   const windows = [
-    ...windowsForDay(yesterday, today).filter((w) => w.prayer === 'isha'),
+    // Last night's, which can run past midnight (in northern summers Isha may even start after it).
+    ...windowsForDay(yesterday, today).filter((w) => w.prayer === 'maghrib' || w.prayer === 'isha'),
     ...windowsForDay(today, tomorrow),
   ];
   const current = windows.find((w) => within(t, w.start, w.end)) ?? null;
 
   const upcoming: { prayer: Prayer; time: Date; tomorrow: boolean }[] = [
+    { prayer: 'isha', time: yesterday.isha, tomorrow: false },
     { prayer: 'fajr', time: today.fajr, tomorrow: false },
     { prayer: 'dhuhr', time: today.dhuhr, tomorrow: false },
     { prayer: 'asr', time: today.asr, tomorrow: false },
@@ -91,6 +93,7 @@ export function getPrayerStatus(now: Date, ctx: CalcContext): PrayerStatus {
   const next = upcoming.find((u) => u.time.getTime() > t)!;
 
   const events = [
+    yesterday.maghrib,
     yesterday.isha,
     today.fajr,
     today.sunrise,

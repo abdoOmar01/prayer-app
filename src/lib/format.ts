@@ -1,12 +1,11 @@
 import i18n from '../i18n';
 import { useSettings } from '../store/settings';
+import { minutesKey, toArabicDigits } from './digits';
 import { HIJRI_MONTH_KEYS, type HijriDate } from './hijri';
 import { splitDuration } from './prayerWindows';
 
-const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
-
 export function localizeDigits(s: string, arabic = useSettings.getState().arabicNumerals): string {
-  return arabic ? s.replace(/[0-9]/g, (d) => ARABIC_DIGITS[+d]) : s;
+  return arabic ? toArabicDigits(s) : s;
 }
 
 export const num = (n: number | string) => localizeDigits(String(n));
@@ -14,14 +13,15 @@ export const num = (n: number | string) => localizeDigits(String(n));
 /** Percentage with the matching sign: "26%" / "٢٦٪". */
 export const formatPercent = (n: number) => num(n) + (useSettings.getState().arabicNumerals ? '٪' : '%');
 
-/** Clock time, e.g. "4:39 AM" / "04:39" / "٤:٣٩ ص". */
-export function formatTime(date: Date, format = useSettings.getState().timeFormat): string {
+/** Clock time, e.g. "4:39 AM" / "04:39" / "٤:٣٩ ص". `short` leaves out AM/PM, for tight tables. */
+export function formatTime(date: Date, { short = false } = {}): string {
+  const format = useSettings.getState().timeFormat;
   const h = date.getHours();
   const m = String(date.getMinutes()).padStart(2, '0');
   const s =
     format === '24h'
       ? `${String(h).padStart(2, '0')}:${m}`
-      : `${h % 12 || 12}:${m} ${h < 12 ? i18n.t('am') : i18n.t('pm')}`;
+      : `${h % 12 || 12}:${m}${short ? '' : ` ${i18n.t(h < 12 ? 'am' : 'pm')}`}`;
   return localizeDigits(s);
 }
 
@@ -40,17 +40,24 @@ export function formatHijri(h: HijriDate): string {
   return localizeDigits(`${h.day} ${month} ${h.year} ${i18n.t('hijriSuffix')}`);
 }
 
-export function formatGregorian(date: Date, opts: Intl.DateTimeFormatOptions = {}): string {
+/** "10 minutes" / "١٠ دقائق". */
+export const formatMinutes = (n: number) => i18n.t(minutesKey(n), { n: num(n) });
+
+/** Creating an Intl formatter is slow on Hermes, so each one is made once. */
+const dateFormatters = new Map<string, Intl.DateTimeFormat>();
+
+function dateFormatter(opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   const locale = i18n.language === 'ar' ? 'ar-EG-u-nu-latn' : 'en-GB';
+  const key = `${locale}|${opts.weekday}|${opts.day}|${opts.month}|${opts.year}`;
+  let f = dateFormatters.get(key);
+  if (!f) dateFormatters.set(key, (f = new Intl.DateTimeFormat(locale, opts)));
+  return f;
+}
+
+export function formatGregorian(date: Date, opts: Intl.DateTimeFormatOptions = {}): string {
   try {
-    const s = new Intl.DateTimeFormat(locale, {
-      weekday: 'long',
-      day: 'numeric',
-      month: 'long',
-      year: 'numeric',
-      ...opts,
-    }).format(date);
-    return localizeDigits(s);
+    const f = dateFormatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', ...opts });
+    return localizeDigits(f.format(date));
   } catch {
     return localizeDigits(date.toDateString());
   }

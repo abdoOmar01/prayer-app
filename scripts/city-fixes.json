@@ -1,0 +1,425 @@
+{
+ "EG/Madīnat an Naşr": {
+  "ar": "مدينة نصر",
+  "other": "Nasr City"
+ },
+ "EG/Al Khuşūş": {
+  "ar": "الخصوص"
+ },
+ "EG/Kom Ombo": {
+  "ar": "كوم أمبو"
+ },
+ "EG/6th of October City": {
+  "ar": "مدينة 6 أكتوبر"
+ },
+ "EG/Qina": {
+  "ar": "قنا",
+  "other": "Qena"
+ },
+ "EG/Al Ḩawāmidīyah": {
+  "ar": "الحوامدية"
+ },
+ "EG/Būsh": {
+  "ar": "بوش"
+ },
+ "EG/Sinnūris": {
+  "ar": "سنورس"
+ },
+ "EG/Al ‘Āshir min Ramaḑān": {
+  "ar": "العاشر من رمضان",
+  "other": "10th of Ramadan"
+ },
+ "EG/Banī Suwayf": {
+  "ar": "بني سويف",
+  "other": "Beni Suef"
+ },
+ "EG/Marsá Maţrūḩ": {
+  "ar": "مرسى مطروح",
+  "other": "Marsa Matruh"
+ },
+ "EG/Shibīn al Kawm": {
+  "ar": "شبين الكوم",
+  "other": "Shebin El Kom"
+ },
+ "EG/Kafr ash Shaykh": {
+  "ar": "كفر الشيخ",
+  "other": "Kafr El Sheikh"
+ },
+ "EG/Al Maḩallah al Kubrá": {
+  "ar": "المحلة الكبرى",
+  "other": "El Mahalla El Kubra"
+ },
+ "SA/Makkah": {
+  "ar": "مكة المكرمة",
+  "other": "Mecca"
+ },
+ "SA/Madinah": {
+  "ar": "المدينة المنورة",
+  "other": "Medina"
+ },
+ "SA/Hafar Al-Batin": {
+  "ar": "حفر الباطن"
+ },
+ "SA/Unaizah": {
+  "ar": "عنيزة"
+ },
+ "SA/Ad Dawādimī": {
+  "ar": "الدوادمي"
+ },
+ "SA/Qal‘at Bīshah": {
+  "ar": "بيشة",
+  "other": "Bisha"
+ },
+ "SA/Bariq": {
+  "ar": "بارق"
+ },
+ "SA/Rābigh": {
+  "ar": "رابغ"
+ },
+ "SA/Al Līth": {
+  "ar": "الليث"
+ },
+ "SA/Sulţānah": {
+  "ar": "سلطانة"
+ },
+ "AE/Dubai": {
+  "ar": "دبي"
+ },
+ "AE/Abu Dhabi": {
+  "ar": "أبوظبي"
+ },
+ "AE/Ajman": {
+  "ar": "عجمان"
+ },
+ "AE/Ras Al Khaimah": {
+  "ar": "رأس الخيمة"
+ },
+ "AE/Al Ain City": {
+  "ar": "العين",
+  "other": "Al Ain"
+ },
+ "KW/Kuwait City": {
+  "ar": "مدينة الكويت"
+ },
+ "QA/Lusail": {
+  "ar": "لوسيل"
+ },
+ "QA/Az̧ Z̧a‘āyin": {
+  "ar": "الظعاين"
+ },
+ "OM/Seeb": {
+  "ar": "السيب"
+ },
+ "OM/‘Ibrī": {
+  "ar": "عبري"
+ },
+ "OM/Şaḩam": {
+  "ar": "صحم"
+ },
+ "OM/Şalālah": {
+  "ar": "صلالة"
+ },
+ "OM/Barkā’": {
+  "ar": "بركاء"
+ },
+ "JO/Amman": {
+  "ar": "عمّان"
+ },
+ "PS/East Jerusalem": {
+  "ar": "القدس",
+  "other": "Jerusalem"
+ },
+ "PS/Battir": {
+  "ar": "بتير"
+ },
+ "LB/Ra’s Bayrūt": {
+  "ar": "رأس بيروت"
+ },
+ "LB/Tripoli": {
+  "ar": "طرابلس"
+ },
+ "LB/Tyre": {
+  "ar": "صور"
+ },
+ "LB/Aley": {
+  "ar": "عاليه"
+ },
+ "LB/Nabatîyé et Tahta": {
+  "ar": "النبطية",
+  "other": "Nabatieh"
+ },
+ "SY/Damascus": {
+  "ar": "دمشق"
+ },
+ "SY/Ţarţūs": {
+  "ar": "طرطوس"
+ },
+ "SY/Al Qāmishlī": {
+  "ar": "القامشلي"
+ },
+ "IQ/Karbala": {
+  "ar": "كربلاء"
+ },
+ "IQ/Abū al-Kahṣīb": {
+  "ar": "أبو الخصيب"
+ },
+ "SD/Khartoum": {
+  "ar": "الخرطوم"
+ },
+ "SD/Kassala": {
+  "ar": "كسلا"
+ },
+ "SD/El Obeid": {
+  "ar": "الأبيض"
+ },
+ "SD/Kosti": {
+  "ar": "كوستي"
+ },
+ "LY/Tripoli": {
+  "ar": "طرابلس"
+ },
+ "LY/Benghazi": {
+  "ar": "بنغازي"
+ },
+ "LY/Sabha": {
+  "ar": "سبها"
+ },
+ "LY/Ajdabiya": {
+  "ar": "أجدابيا"
+ },
+ "LB/Jounieh": {
+  "ar": "جونية"
+ },
+ "TN/Sakiet ed Daier": {
+  "ar": "ساقية الدائر"
+ },
+ "TN/El Mourouj": {
+  "ar": "المروج"
+ },
+ "TN/Sejoumi": {
+  "ar": "السيجومي"
+ },
+ "TN/Sakiet ez Zit": {
+  "ar": "ساقية الزيت"
+ },
+ "DZ/Algiers": {
+  "ar": "الجزائر"
+ },
+ "DZ/Sétif": {
+  "ar": "سطيف"
+ },
+ "DZ/Chlef": {
+  "ar": "الشلف"
+ },
+ "MA/Temara": {
+  "ar": "تمارة"
+ },
+ "MA/Salé Al Jadida": {
+  "ar": "سلا الجديدة"
+ },
+ "MA/Ait Melloul": {
+  "ar": "آيت ملول"
+ },
+ "MA/Dar Bouazza": {
+  "ar": "دار بوعزة"
+ },
+ "MA/Fès al Bali": {
+  "ar": "فاس البالي"
+ },
+ "MR/Nouadhibou": {
+  "ar": "نواذيبو"
+ },
+ "GB/London": {
+  "ar": "لندن"
+ },
+ "TR/Istanbul": {
+  "ar": "إسطنبول"
+ },
+ "PK/Karachi": {
+  "ar": "كراتشي"
+ },
+ "KE/Nairobi": {
+  "ar": "نيروبي"
+ },
+ "BR/Rio de Janeiro": {
+  "ar": "ريو دي جانيرو"
+ },
+ "AU/Sydney": {
+  "ar": "سيدني"
+ },
+ "VN/Hanoi": {
+  "ar": "هانوي"
+ },
+ "ID/Jakarta": {
+  "ar": "جاكرتا"
+ },
+ "IN/Mumbai": {
+  "ar": "مومباي"
+ },
+ "IN/Hyderabad": {
+  "ar": "حيدر آباد"
+ },
+ "IN/Surat": {
+  "ar": "سورات"
+ },
+ "IN/Ahmedabad": {
+  "ar": "أحمد آباد"
+ },
+ "MX/Mexico City": {
+  "ar": "مكسيكو سيتي"
+ },
+ "CN/Beijing": {
+  "ar": "بكين"
+ },
+ "CN/Guangzhou": {
+  "ar": "غوانزو"
+ },
+ "CI/Abidjan": {
+  "ar": "أبيدجان"
+ },
+ "PE/Lima": {
+  "ar": "ليما"
+ },
+ "KR/Seoul": {
+  "ar": "سيول"
+ },
+ "TZ/Dar es Salaam": {
+  "ar": "دار السلام"
+ },
+ "IR/Tehran": {
+  "ar": "طهران"
+ },
+ "HK/Hong Kong": {
+  "ar": "هونغ كونغ"
+ },
+ "VN/Ho Chi Minh City": {
+  "ar": "هو تشي منه"
+ },
+ "AF/Kabul": {
+  "ar": "كابول"
+ },
+ "CO/Bogotá": {
+  "ar": "بوغوتا"
+ },
+ "NG/Lagos": {
+  "ar": "لاغوس"
+ },
+ "US/Los Angeles": {
+  "ar": "لوس أنجلوس"
+ },
+ "ES/Madrid": {
+  "ar": "مدريد"
+ },
+ "IT/Rome": {
+  "ar": "روما"
+ },
+ "IT/Milan": {
+  "ar": "ميلانو"
+ },
+ "DE/Munich": {
+  "ar": "ميونخ"
+ },
+ "DE/Köln": {
+  "ar": "كولونيا",
+  "other": "Cologne"
+ },
+ "NL/Rotterdam": {
+  "ar": "روتردام"
+ },
+ "FR/Marseille": {
+  "ar": "مرسيليا"
+ },
+ "US/Chicago": {
+  "ar": "شيكاغو"
+ },
+ "US/San Jose": {
+  "ar": "سان خوسيه"
+ },
+ "US/Phoenix": {
+  "ar": "فينيكس"
+ },
+ "ID/Medan": {
+  "ar": "ميدان"
+ },
+ "AU/Brisbane": {
+  "ar": "بريزبان"
+ },
+ "ES/Valencia": {
+  "ar": "فالنسيا"
+ },
+ "PK/Quetta": {
+  "ar": "كويتا"
+ },
+ "TR/Gaziantep": {
+  "ar": "غازي عنتاب"
+ },
+ "NG/Jos": {
+  "ar": "جوس"
+ },
+ "NG/Benin City": {
+  "ar": "مدينة بنين"
+ },
+ "EG/Al Badrashayn": {
+  "ar": "البدرشين"
+ },
+ "EG/Al-Khārijah": {
+  "ar": "الخارجة"
+ },
+ "EG/Madīnat as Sādāt": {
+  "ar": "مدينة السادات"
+ },
+ "SA/Abū ‘Arīsh": {
+  "ar": "أبو عريش"
+ },
+ "SA/Ţurayf": {
+  "ar": "طريف"
+ },
+ "SA/Al Khafjī": {
+  "ar": "الخفجي"
+ },
+ "SA/Taymā’": {
+  "ar": "تيماء"
+ },
+ "SA/Afif": {
+  "ar": "عفيف"
+ },
+ "TN/La Marsa": {
+  "ar": "المرسى"
+ },
+ "TN/Ben Gardane": {
+  "ar": "بن قردان"
+ },
+ "LY/Tājūrā’": {
+  "ar": "تاجوراء"
+ },
+ "LY/Tarhuna": {
+  "ar": "ترهونة"
+ },
+ "DZ/El Eulma": {
+  "ar": "العلمة"
+ },
+ "DZ/El Khroub": {
+  "ar": "الخروب"
+ },
+ "DZ/Aïn Beïda": {
+  "ar": "عين البيضاء"
+ },
+ "DZ/Maghnia": {
+  "ar": "مغنية"
+ },
+ "MA/Berrechid": {
+  "ar": "برشيد"
+ },
+ "MA/Khemisset": {
+  "ar": "الخميسات"
+ },
+ "MA/Ksar El Kebir": {
+  "ar": "القصر الكبير"
+ },
+ "MA/Inezgane": {
+  "ar": "إنزكان"
+ },
+ "MA/Sidi Slimane": {
+  "ar": "سيدي سليمان"
+ }
+}

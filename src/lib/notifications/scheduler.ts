@@ -11,6 +11,8 @@ import { azanChannelId } from './channelIds';
 import { planNotifications, trackerPromptId, type PlannedNotification } from './plan';
 
 const SIGNATURE_KEY = 'notif-plan-signature';
+/** Raise this when a change in what a notification holds should replace the ones already scheduled. */
+const PLAN_VERSION = 2;
 let running: Promise<void> = Promise.resolve();
 
 function toRequest(n: PlannedNotification): Notifications.NotificationRequestInput {
@@ -49,7 +51,13 @@ async function doReschedule(force: boolean): Promise<void> {
     i18n.t.bind(i18n),
     useTracker.getState().days,
   );
-  const signature = JSON.stringify(plan.map((n) => [n.id, n.date.getTime(), n.channelId, n.title, n.alarmClock]));
+  // Android fixes how exact an alarm is when it's scheduled, so getting (or losing)
+  // the exact-alarm permission means scheduling everything again.
+  const signature = JSON.stringify([
+    PLAN_VERSION,
+    await exactAlarmGranted(),
+    plan.map((n) => [n.id, n.date.getTime(), n.channelId, n.title, n.body, n.alarmClock]),
+  ]);
   const scheduled = await Notifications.getAllScheduledNotificationsAsync();
   const stored = await AsyncStorage.getItem(SIGNATURE_KEY);
   if (!force && stored === signature && scheduled.length === plan.length) return;

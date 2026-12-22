@@ -451,6 +451,9 @@ export const ADHKAR: Record<AdhkarCategory, Dhikr[]> = {
   sleep,
 };
 
+/** Where a dhikr's count is saved. After-prayer adhkar are counted separately for each prayer. */
+export const adhkarKey = (d: Dhikr, prayer?: Prayer) => (prayer ? `${prayer}-${d.id}` : d.id);
+
 /** The after-prayer adhkar for one prayer, with the counts that apply to it. */
 export function adhkarAfter(prayer: Prayer): Dhikr[] {
   return afterPrayer

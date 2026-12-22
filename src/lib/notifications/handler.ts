@@ -36,26 +36,45 @@ export function installNotificationHandlers(): () => void {
     if (data?.kind !== 'azan' || !data.event) return;
     useAzan.getState().show(data.event as DayEvent, {
       withAudio: Platform.OS === 'ios',
+      playing: true,
       notificationId: n.request.identifier,
     });
   });
 
-  const responded = Notifications.addNotificationResponseReceivedListener((r) => {
-    const data = r.notification.request.content.data as Data;
-    if (data?.kind === 'tracker') return router.navigate('/tracker');
-    if (data?.kind === 'adhkar') return router.navigate('/adhkar');
-    if (data?.kind !== 'azan' || !data.event) return;
-    const fresh = Date.now() - (data.date ?? 0) < REPLAY_WINDOW_MS;
-    // On Android, tapping dismisses the notification, which stops the Azan:
-    // show the dua without restarting the audio.
-    useAzan.getState().show(data.event as DayEvent, {
-      withAudio: Platform.OS === 'ios' && fresh,
-      notificationId: r.notification.request.identifier,
-    });
-  });
+  return () => received.remove();
+}
 
-  return () => {
-    received.remove();
-    responded.remove();
+function openFromTap(response: Notifications.NotificationResponse) {
+  const { request } = response.notification;
+  const data = request.content.data as Data;
+  if (data?.kind === 'tracker') return router.navigate({ pathname: '/tracker', params: data.day ? { day: data.day } : {} });
+  if (data?.kind === 'adhkar') {
+    if (!data.category) return router.navigate('/adhkar');
+    return router.navigate({ pathname: '/adhkar/[category]', params: { category: data.category } });
+  }
+  if (data?.kind !== 'azan' || !data.event) return;
+  const fresh = Date.now() - (data.date ?? 0) < REPLAY_WINDOW_MS;
+  // On Android, tapping dismisses the notification, which stops the Azan:
+  // show the dua without restarting the audio.
+  useAzan.getState().show(data.event as DayEvent, {
+    withAudio: Platform.OS === 'ios' && fresh,
+    notificationId: request.identifier,
+  });
+}
+
+/**
+ * Opens the right screen when a notification is tapped. Call it once the
+ * navigator is mounted. A tap that launched the app happened before any
+ * listener existed, so it's read from getLastNotificationResponse().
+ */
+export function handleNotificationTaps(): () => void {
+  if (Platform.OS === 'web') return () => undefined;
+  const handle = (response: Notifications.NotificationResponse) => {
+    Notifications.clearLastNotificationResponse();
+    openFromTap(response);
   };
+  const launchedBy = Notifications.getLastNotificationResponse();
+  if (launchedBy) handle(launchedBy);
+  const sub = Notifications.addNotificationResponseReceivedListener(handle);
+  return () => sub.remove();
 }

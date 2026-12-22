@@ -2,6 +2,7 @@ import type { TFunction } from 'i18next';
 import type { SettingsState } from '../../store/settings';
 import type { DayLog } from '../../store/tracker';
 import { calcContextFor, ramadanActive } from '../context';
+import { minutesKey, toArabicDigits } from '../digits';
 import { addDays, getDayTimes } from '../prayerTimes';
 import { BEEP_SOUND, azanSoundFile, hasFajrRecording } from '../sounds';
 import { DAY_EVENTS, type DayEvent, type Prayer } from '../types';
@@ -20,20 +21,30 @@ export interface PlannedNotification {
   sound: string | false;
   /** Use Android's alarm-clock delivery. */
   alarmClock: boolean;
-  data: { kind: NotificationKind; event?: DayEvent; date: number };
+  data: {
+    kind: NotificationKind;
+    event?: DayEvent;
+    date: number;
+    /** Tracker prompt: the day being asked about (YYYY-MM-DD). */
+    day?: string;
+    /** Adhkar reminder: the list to open. */
+    category?: 'morning' | 'evening';
+  };
 }
 
 export type PlanSettings = Pick<
   SettingsState,
   | 'location' | 'calc' | 'ramadan' | 'hijriOffset' | 'alerts' | 'voice' | 'fajrVoice'
   | 'reminderMinutes' | 'preciseAlarms' | 'imsakMinutes' | 'suhoorAlert' | 'trackerPrompt'
-  | 'adhkarReminders'
+  | 'adhkarReminders' | 'arabicNumerals'
 >;
 
 /** iOS keeps at most 64 pending notifications per app; leave room for a test one. */
 export const IOS_MAX_PENDING = 60;
 export const ANDROID_DAYS = 14;
 const MIN = 60_000;
+/** How long before the end of a prayer's time to ask "Did you pray …?". */
+const PROMPT_BEFORE = 20;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 const dayId = (d: Date) => `${d.getFullYear()}${pad(d.getMonth() + 1)}${pad(d.getDate())}`;
@@ -54,7 +65,10 @@ export function planNotifications(
   const out: PlannedNotification[] = [];
   const days = platform === 'ios' ? 14 : ANDROID_DAYS;
 
-  for (let i = 0; i <= days; i++) {
+  const minutes = (n: number) => t(minutesKey(n), { n: s.arabicNumerals ? toArabicDigits(String(n)) : n });
+
+  // Start from yesterday: its Isha (or the prompt for it) can fall after midnight.
+  for (let i = -1; i <= days; i++) {
     const day = addDays(now, i);
     const ctx = calcContextFor(day, s)!;
     const times = getDayTimes(day, ctx);
@@ -92,7 +106,7 @@ export function planNotifications(
       if (s.reminderMinutes > 0 && event !== 'sunrise') {
         const when = new Date(at.getTime() - s.reminderMinutes * MIN);
         out.push(extra(`${id}-rem-${event}`, when, 'reminder', event,
-          t('notif.reminderTitle', { prayer: name(event), min: s.reminderMinutes }),
+          t('notif.reminderTitle', { prayer: name(event), time: minutes(s.reminderMinutes) }),
           t('notif.reminderBody')));
       }
     }
@@ -100,7 +114,8 @@ export function planNotifications(
     if (s.suhoorAlert && ramadanActive(day, s)) {
       const when = new Date(times.fajr.getTime() - s.imsakMinutes * MIN);
       out.push(extra(`${id}-suhoor`, when, 'suhoor', 'fajr',
-        t('notif.suhoorTitle', { min: s.imsakMinutes }), t('notif.suhoorBody')));
+        s.imsakMinutes ? t('notif.suhoorTitle', { time: minutes(s.imsakMinutes) }) : t('notif.suhoorNow'),
+        t('notif.suhoorBody')));
     }
 
     if (s.trackerPrompt) {
@@ -109,22 +124,25 @@ export function planNotifications(
         dhuhr: times.asr,
         asr: times.maghrib,
         maghrib: times.isha,
-        isha: times.midnight > times.isha ? times.midnight : nextDay.fajr,
+        // On short nights midnight comes just after Isha starts (or before it), too early to ask.
+        isha: times.midnight.getTime() - PROMPT_BEFORE * MIN > times.isha.getTime() ? times.midnight : nextDay.fajr,
       };
       for (const [prayer, end] of Object.entries(ends) as [Prayer, Date][]) {
         if (logged[key]?.[prayer]) continue;
-        const when = new Date(end.getTime() - 20 * MIN);
+        const when = new Date(end.getTime() - PROMPT_BEFORE * MIN);
+        // Isha can still be prayed until Fajr; midnight only ends its preferred time.
+        const body = end === times.midnight ? 'notif.trackerBodyPreferred' : 'notif.trackerBody';
         out.push(extra(trackerPromptId(key, prayer), when, 'tracker', prayer,
           t('notif.trackerTitle', { prayer: name(prayer) }),
-          t('notif.trackerBody', { prayer: name(prayer) })));
+          t(body, { prayer: name(prayer), time: minutes(PROMPT_BEFORE) }), { day: key }));
       }
     }
 
     if (s.adhkarReminders) {
       out.push(extra(`${id}-adhkar-am`, new Date(times.fajr.getTime() + 20 * MIN), 'adhkar', undefined,
-        t('notif.morningTitle'), t('notif.adhkarBody')));
+        t('notif.morningTitle'), t('notif.adhkarBody'), { category: 'morning' }));
       out.push(extra(`${id}-adhkar-pm`, new Date(times.asr.getTime() + 30 * MIN), 'adhkar', undefined,
-        t('notif.eveningTitle'), t('notif.adhkarBody')));
+        t('notif.eveningTitle'), t('notif.adhkarBody'), { category: 'evening' }));
     }
   }
 
@@ -141,6 +159,7 @@ function extra(
   event: DayEvent | undefined,
   title: string,
   body: string,
+  data: Pick<PlannedNotification['data'], 'day' | 'category'> = {},
 ): PlannedNotification {
   return {
     id,
@@ -151,6 +170,6 @@ function extra(
     body,
     sound: BEEP_SOUND,
     alarmClock: false,
-    data: { kind, event, date: date.getTime() },
+    data: { kind, event, date: date.getTime(), ...data },
   };
 }

@@ -1,64 +1,82 @@
 import * as Location from 'expo-location';
-import type { SavedLocation } from '../store/settings';
+import { useSettings, type SavedLocation } from '../store/settings';
+import { cityLabel, nearestCity } from './cities';
+import { distanceKm } from './geo';
 
 async function describe(latitude: number, longitude: number) {
   try {
     const [place] = await Location.reverseGeocodeAsync({ latitude, longitude });
-    if (place) {
-      const name = [place.city ?? place.subregion ?? place.region, place.country].filter(Boolean).join(', ');
-      return { name: name || `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`, countryCode: place.isoCountryCode ?? null };
-    }
+    const name = [place?.city ?? place?.subregion ?? place?.region, place?.country].filter(Boolean).join(', ');
+    if (name && place.isoCountryCode) return { name, countryCode: place.isoCountryCode };
   } catch {
-    // Reverse geocoding needs a network on some devices; fall back to coordinates.
+    // Reverse geocoding needs a network on most devices; use the bundled city list instead.
   }
-  return { name: `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`, countryCode: null };
+  // The country matters: it picks the calculation method.
+  const { language } = useSettings.getState();
+  const city = nearestCity({ latitude, longitude }, language);
+  return city
+    ? { name: cityLabel(city, language), countryCode: city.countryCode }
+    : { name: `${latitude.toFixed(2)}, ${longitude.toFixed(2)}`, countryCode: null };
 }
 
-export async function requestLocationPermission(): Promise<boolean> {
-  const { granted } = await Location.requestForegroundPermissionsAsync();
-  return granted;
-}
-
-/** Current position via GPS, or null if permission is denied or it fails. */
-export async function getGpsLocation(): Promise<SavedLocation | null> {
-  if (!(await requestLocationPermission())) return null;
-  let pos: Location.LocationObject | null = null;
+async function currentPosition(): Promise<Location.LocationObject | null> {
   try {
-    pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
+    return await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced });
   } catch {
-    pos = await Location.getLastKnownPositionAsync({ maxAge: 24 * 3600_000 });
+    return Location.getLastKnownPositionAsync({ maxAge: 24 * 3600_000 });
   }
-  if (!pos) return null;
-  const { latitude, longitude } = pos.coords;
-  return { latitude, longitude, ...(await describe(latitude, longitude)), source: 'gps', updatedAt: Date.now() };
 }
 
-/** Looks up a typed city name. Returns null if nothing matches. */
-export async function searchCity(query: string): Promise<SavedLocation | null> {
+const toSaved = async ({ coords }: Location.LocationObject): Promise<SavedLocation> => ({
+  latitude: coords.latitude,
+  longitude: coords.longitude,
+  ...(await describe(coords.latitude, coords.longitude)),
+  source: 'gps',
+  updatedAt: Date.now(),
+});
+
+/** Asks for permission if needed, then returns the current position via GPS. */
+export async function getGpsLocation(): Promise<SavedLocation | 'denied' | null> {
+  const { granted } = await Location.requestForegroundPermissionsAsync();
+  if (!granted) return 'denied';
+  const pos = await currentPosition();
+  return pos && toSaved(pos);
+}
+
+const CHECK_EVERY_MS = 3600_000;
+const MOVED_KM = 10;
+let lastCheck = 0;
+
+/**
+ * Follows the user when they travel: if the saved location came from GPS and
+ * permission is already given, updates it after a move of more than 10 km.
+ * Never shows a permission prompt, and checks at most once an hour.
+ */
+export async function refreshGpsLocation(): Promise<void> {
+  if (useSettings.getState().location?.source !== 'gps' || Date.now() - lastCheck < CHECK_EVERY_MS) return;
+  lastCheck = Date.now();
+  try {
+    if (!(await Location.getForegroundPermissionsAsync()).granted) return;
+    const pos = await currentPosition();
+    const saved = useSettings.getState().location;
+    if (!pos || saved?.source !== 'gps' || distanceKm(saved, pos.coords) < MOVED_KM) return;
+    const next = await toSaved(pos);
+    // The user may have picked a city while the position was being looked up.
+    if (useSettings.getState().location === saved) useSettings.getState().set({ location: next });
+  } catch {
+    // No position right now; keep the saved one.
+  }
+}
+
+/**
+ * Looks up a place that isn't in the bundled city list with the phone's
+ * geocoder. Android refuses this without location permission.
+ */
+export async function geocodePlace(query: string): Promise<SavedLocation | null> {
   const q = query.trim();
   if (!q) return null;
   const [hit] = await Location.geocodeAsync(q);
   if (!hit) return null;
-  const desc = await describe(hit.latitude, hit.longitude);
-  return {
-    latitude: hit.latitude,
-    longitude: hit.longitude,
-    name: desc.countryCode ? desc.name : q,
-    countryCode: desc.countryCode,
-    source: 'manual',
-    updatedAt: Date.now(),
-  };
+  const { countryCode } = await describe(hit.latitude, hit.longitude);
+  return { latitude: hit.latitude, longitude: hit.longitude, name: q, countryCode, source: 'manual', updatedAt: Date.now() };
 }
-
-/** Great-circle distance in km. */
-export function distanceKm(a: { latitude: number; longitude: number }, b: { latitude: number; longitude: number }) {
-  const R = 6371;
-  const rad = (d: number) => (d * Math.PI) / 180;
-  const dLat = rad(b.latitude - a.latitude);
-  const dLon = rad(b.longitude - a.longitude);
-  const h =
-    Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.latitude)) * Math.cos(rad(b.latitude)) * Math.sin(dLon / 2) ** 2;
-  return 2 * R * Math.asin(Math.sqrt(h));
-}
-
-export const KAABA = { latitude: 21.4225, longitude: 39.8262 };

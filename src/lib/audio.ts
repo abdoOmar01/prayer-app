@@ -6,13 +6,14 @@ import { getVoice } from './sounds';
 import type { DayEvent } from './types';
 
 /**
- * In-app Azan: shown as an overlay with the dua after the Azan. `withAudio`
- * means the app plays the full recording itself (iOS, or a preview); on
- * Android the notification channel is already playing it.
+ * In-app Azan: shown as an overlay with the dua after the Azan.
+ * - `withAudio`: the app plays the full recording itself (iOS, or a preview).
+ * - `playing`: the Azan can be heard, so the overlay offers Stop. On Android
+ *   the notification channel plays it, so this is true without `withAudio`.
  */
 interface AzanState {
-  active: { event: DayEvent; withAudio: boolean; notificationId?: string } | null;
-  show: (event: DayEvent, opts: { withAudio: boolean; notificationId?: string }) => void;
+  active: { event: DayEvent; playing: boolean; notificationId?: string } | null;
+  show: (event: DayEvent, opts: { withAudio: boolean; playing?: boolean; notificationId?: string }) => void;
   stop: () => void;
   close: () => void;
 }
@@ -27,9 +28,9 @@ function releasePlayer() {
 
 export const useAzan = create<AzanState>((set, get) => ({
   active: null,
-  show: (event, { withAudio, notificationId }) => {
+  show: (event, { withAudio, playing = withAudio, notificationId }) => {
     releasePlayer();
-    set({ active: { event, withAudio, notificationId } });
+    set({ active: { event, playing, notificationId } });
     if (!withAudio) return;
     const s = useSettings.getState();
     const voice = getVoice(s.voice);
@@ -43,7 +44,7 @@ export const useAzan = create<AzanState>((set, get) => ({
       if (status.didJustFinish) {
         releasePlayer();
         const a = get().active;
-        if (a) set({ active: { ...a, withAudio: false } });
+        if (a) set({ active: { ...a, playing: false } });
       }
     });
     player.play();
@@ -53,7 +54,7 @@ export const useAzan = create<AzanState>((set, get) => ({
     const a = get().active;
     // Dismissing the notification stops a channel sound that is still playing (Android).
     if (a?.notificationId) void Notifications.dismissNotificationAsync(a.notificationId).catch(() => undefined);
-    if (a) set({ active: { ...a, withAudio: false } });
+    if (a) set({ active: { ...a, playing: false } });
   },
   close: () => {
     get().stop();

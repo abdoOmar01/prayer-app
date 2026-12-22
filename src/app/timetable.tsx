@@ -1,9 +1,8 @@
-import Ionicons from '@expo/vector-icons/Ionicons';
 import * as Print from 'expo-print';
 import * as Sharing from 'expo-sharing';
-import { useState } from 'react';
-import { I18nManager, Pressable, ScrollView, StyleSheet, View } from 'react-native';
-import { Button, Screen, T } from '../components/ui';
+import { useRef, useState } from 'react';
+import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
+import { Button, IconButton, nextIcon, prevIcon, Screen, T } from '../components/ui';
 import { useCalcSettings, useT } from '../hooks';
 import { calcContextFor } from '../lib/context';
 import { formatGregorian, formatHijri, formatTime, num } from '../lib/format';
@@ -19,8 +18,6 @@ interface DayRow {
   hijriDay: number;
   hijriLabel: string;
 }
-
-const COL = 64;
 
 /** Prayer times for every day of the month starting at `monthStart`. */
 function buildRows(monthStart: number, s: Parameters<typeof calcContextFor>[1] & { hijriOffset: number }): DayRow[] {
@@ -44,6 +41,7 @@ export default function TimetableScreen() {
   const language = useSettings((x) => x.language);
   useSettings((x) => x.timeFormat + String(x.arabicNumerals));
   const [offset, setOffset] = useState(0);
+  const list = useRef<ScrollViewInstance>(null);
   const [exporting, setExporting] = useState(false);
 
   const now = new Date();
@@ -92,62 +90,68 @@ export default function TimetableScreen() {
     }
   };
 
-  const prevIcon = I18nManager.isRTL ? 'chevron-forward' : 'chevron-back';
-  const nextIcon = I18nManager.isRTL ? 'chevron-back' : 'chevron-forward';
+  const cell = (key: string, text: string, style: object, weight: '400' | '700' = '400') => (
+    <T key={key} size={12} weight={weight} numberOfLines={1} style={[styles.cell, style]}>
+      {text}
+    </T>
+  );
 
   return (
     <Screen inStack scroll={false} padded={false}>
       <View style={styles.monthBar}>
-        <Pressable onPress={() => setOffset(offset - 1)} hitSlop={10}>
-          <Ionicons name={prevIcon} size={24} color={c.primary} />
-        </Pressable>
+        <IconButton icon={prevIcon()} label={t('timetable.previousMonth')} onPress={() => setOffset(offset - 1)} />
         <View style={{ alignItems: 'center', flex: 1 }}>
           <T weight="700" size={17}>{monthTitle}</T>
-          <T muted size={12}>{hijriSpan}</T>
+          <T muted size={12} style={{ textAlign: 'center' }}>{hijriSpan}</T>
         </View>
-        <Pressable onPress={() => setOffset(offset + 1)} hitSlop={10}>
-          <Ionicons name={nextIcon} size={24} color={c.primary} />
-        </Pressable>
+        <IconButton icon={nextIcon()} label={t('timetable.nextMonth')} onPress={() => setOffset(offset + 1)} />
       </View>
 
-      <ScrollView horizontal style={{ flex: 1 }} contentContainerStyle={{ flexDirection: 'column' }}>
-        <View style={[styles.row, { backgroundColor: c.primary }]}>
-          <T size={12} weight="700" style={[styles.dateCell, { color: c.primaryText }]}>{t('timetable.date')}</T>
-          <T size={12} weight="700" style={[styles.cell, { width: 44, color: c.primaryText }]}>{t('timetable.hijri')}</T>
-          {DAY_EVENTS.map((e) => (
-            <T key={e} size={12} weight="700" style={[styles.cell, { color: c.primaryText }]}>
-              {t(`prayers.${e}`)}
-            </T>
-          ))}
-        </View>
-        <ScrollView>
-          {rows.map((r) => {
-            const today = isToday(r.date);
-            return (
-              <View
-                key={r.date.getTime()}
-                style={[
-                  styles.row,
-                  { borderColor: c.border },
-                  r.date.getDay() === 5 && { backgroundColor: c.cardAlt },
-                  today && { backgroundColor: c.primary },
-                ]}
-              >
-                <T size={12} weight={today ? '700' : '400'} style={[styles.dateCell, today && { color: c.primaryText }]}>
-                  {formatGregorian(r.date, { weekday: 'short', month: undefined, year: undefined })}
-                </T>
-                <T size={12} style={[styles.cell, { width: 44 }, today ? { color: c.primaryText } : { color: c.muted }]}>
-                  {num(r.hijriDay)}
-                </T>
-                {DAY_EVENTS.map((e) => (
-                  <T key={e} size={12} style={[styles.cell, today && { color: c.primaryText }]}>
-                    {formatTime(r.times[e])}
-                  </T>
-                ))}
-              </View>
-            );
-          })}
-        </ScrollView>
+      <View style={[styles.row, { backgroundColor: c.primary }]}>
+        {[t('timetable.date'), t('timetable.hijri'), ...DAY_EVENTS.map((e) => t(`prayers.${e}`))].map((h, i) => (
+          <T
+            key={h}
+            size={10}
+            weight="700"
+            color="primaryText"
+            numberOfLines={1}
+            style={[styles.cell, i === 0 && styles.date, i === 1 && styles.hijri]}
+          >
+            {h}
+          </T>
+        ))}
+      </View>
+      <ScrollView ref={list} key={monthStart} style={{ flex: 1 }}>
+        {rows.map((r) => {
+          const today = isToday(r.date);
+          const color = today ? { color: c.primaryText } : {};
+          return (
+            <View
+              key={r.date.getTime()}
+              // Open on today instead of the 1st.
+              onLayout={
+                today
+                  ? (e) => list.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 120), animated: false })
+                  : undefined
+              }
+              style={[
+                styles.row,
+                { borderColor: c.border },
+                r.date.getDay() === 5 && { backgroundColor: c.cardAlt },
+                today && { backgroundColor: c.primary },
+              ]}
+            >
+              {cell(
+                'date',
+                formatGregorian(r.date, { weekday: 'short', month: undefined, year: undefined }),
+                [styles.date, color],
+                today ? '700' : '400',
+              )}
+              {cell('hijri', num(r.hijriDay), [styles.hijri, today ? color : { color: c.muted }])}
+              {DAY_EVENTS.map((e) => cell(e, formatTime(r.times[e], { short: true }), color))}
+            </View>
+          );
+        })}
       </ScrollView>
 
       <View style={{ padding: 16 }}>
@@ -158,8 +162,15 @@ export default function TimetableScreen() {
 }
 
 const styles = StyleSheet.create({
-  monthBar: { flexDirection: 'row', alignItems: 'center', padding: 16 },
-  row: { flexDirection: 'row', alignItems: 'center', paddingVertical: 8, borderBottomWidth: StyleSheet.hairlineWidth },
-  dateCell: { width: 76, paddingHorizontal: 8 },
-  cell: { width: COL, textAlign: 'center' },
+  monthBar: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 16 },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 8,
+    paddingHorizontal: 6,
+    borderBottomWidth: StyleSheet.hairlineWidth,
+  },
+  cell: { flex: 1, textAlign: 'center', fontVariant: ['tabular-nums'] },
+  date: { flex: 1.35, textAlign: 'left' },
+  hijri: { flex: 0.8 },
 });

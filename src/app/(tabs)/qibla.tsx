@@ -1,15 +1,15 @@
 import Ionicons from '@expo/vector-icons/Ionicons';
-import { useIsFocused } from 'expo-router';
+import { router, useIsFocused } from 'expo-router';
 import { Coordinates, Qibla } from 'adhan';
 import * as Haptics from 'expo-haptics';
 import { memo, useEffect, useMemo, useState } from 'react';
 import { Animated, StyleSheet, View } from 'react-native';
 import Svg, { Circle, Line, Text as SvgText } from 'react-native-svg';
-import { Card, Screen, T } from '../../components/ui';
+import { Button, Card, Screen, T } from '../../components/ui';
 import { useT } from '../../hooks';
 import { angleDiff, isAligned } from '../../lib/compass';
 import { num } from '../../lib/format';
-import { distanceKm, KAABA } from '../../lib/location';
+import { distanceKm, KAABA } from '../../lib/geo';
 import { useCompass } from '../../lib/useCompass';
 import { useSettings } from '../../store/settings';
 import { useTheme } from '../../theme';
@@ -110,7 +110,8 @@ export default function QiblaScreen() {
   if (!location || bearing === null) {
     return (
       <Screen>
-        <T style={{ marginTop: 40, textAlign: 'center' }}>{t('today.noLocation')}</T>
+        <T style={{ marginTop: 40, marginBottom: 16, textAlign: 'center' }}>{t('today.noLocation')}</T>
+        <Button title={t('today.setLocation')} onPress={() => router.push('/location')} />
       </Screen>
     );
   }

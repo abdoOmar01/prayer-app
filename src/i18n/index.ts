@@ -12,6 +12,8 @@ i18n.use(initReactI18next).init({
   fallbackLng: 'en',
   interpolation: { escapeValue: false },
   returnNull: false,
+  // Arabic leaves translations of Arabic texts empty; without this they fall back to English.
+  returnEmptyString: true,
 });
 
 export default i18n;

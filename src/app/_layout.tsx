@@ -15,7 +15,8 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { AzanOverlay } from '../components/AzanOverlay';
 import { useT } from '../hooks';
-import { installNotificationHandlers } from '../lib/notifications/handler';
+import { refreshGpsLocation } from '../lib/location';
+import { handleNotificationTaps, installNotificationHandlers } from '../lib/notifications/handler';
 import { cancelTrackerPrompt, rescheduleAll } from '../lib/notifications/scheduler';
 import { PRAYERS } from '../lib/types';
 import { useSettings } from '../store/settings';
@@ -37,7 +38,7 @@ function useHydrated() {
 /** Settings that change what gets scheduled; anything else (theme, etc.) is ignored. */
 const SCHEDULE_KEYS = [
   'location', 'calc', 'alerts', 'voice', 'fajrVoice', 'reminderMinutes', 'preciseAlarms', 'hijriOffset',
-  'ramadan', 'imsakMinutes', 'suhoorAlert', 'trackerPrompt', 'adhkarReminders', 'language',
+  'ramadan', 'imsakMinutes', 'suhoorAlert', 'trackerPrompt', 'adhkarReminders', 'language', 'arabicNumerals',
 ] as const;
 
 export default function RootLayout() {
@@ -75,7 +76,12 @@ export default function RootLayout() {
     if (!languageReady) return;
     void rescheduleAll();
     void registerBackgroundReschedule();
-    const appState = AppState.addEventListener('change', (s) => s === 'active' && void rescheduleAll());
+    void refreshGpsLocation();
+    const appState = AppState.addEventListener('change', (s) => {
+      if (s !== 'active') return;
+      void rescheduleAll();
+      void refreshGpsLocation();
+    });
     let timer: ReturnType<typeof setTimeout> | undefined;
     const unsubscribe = useSettings.subscribe((next, prev) => {
       if (!SCHEDULE_KEYS.some((k) => next[k] !== prev[k])) return;
@@ -105,7 +111,11 @@ export default function RootLayout() {
     };
   }, [languageReady]);
 
-  if (!fontsLoaded || !languageReady) return null;
+  // Taps can only open a screen once the navigator below exists.
+  const ready = fontsLoaded && languageReady;
+  useEffect(() => (ready ? handleNotificationTaps() : undefined), [ready]);
+
+  if (!ready) return null;
 
   const navTheme = c.dark ? DarkTheme : DefaultTheme;
   return (

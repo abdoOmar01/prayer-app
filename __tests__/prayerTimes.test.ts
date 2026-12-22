@@ -131,6 +131,24 @@ describe('getDayTimes matches published timetables (±2 min)', () => {
   });
 });
 
+describe('getPrayerStatus when Isha is after midnight', () => {
+  // Far enough west of the device's time zone that Isha comes after its midnight.
+  const day = new Date(2026, 5, 17);
+  const ctx: CalcContext = {
+    coords: { latitude: 45, longitude: -day.getTimezoneOffset() / 4 - 55 },
+    calc: calc('Egyptian'),
+  };
+  const { isha, maghrib } = getDayTimes(day, ctx);
+
+  it("keeps last night's Maghrib current until Isha, then Isha", () => {
+    expect(isha.getDate()).toBe(18);
+    const before = getPrayerStatus(new Date(isha.getTime() - 60_000), ctx);
+    expect(before.current).toMatchObject({ prayer: 'maghrib', start: maghrib, end: isha });
+    expect(before.next).toMatchObject({ prayer: 'isha', time: isha });
+    expect(getPrayerStatus(isha, ctx).current).toMatchObject({ prayer: 'isha', start: isha });
+  });
+});
+
 describe('getPrayerStatus', () => {
   const ctx: CalcContext = { coords: cases[0].coords, calc: calc('Egyptian') };
   const day = getDayTimes(new Date(2026, 2, 15), ctx);

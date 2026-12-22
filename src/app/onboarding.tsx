@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { router } from 'expo-router';
 import { useState } from 'react';
 import { Platform, StyleSheet, View } from 'react-native';
+import { Brand } from '../components/Brand';
 import { LocationPicker } from '../components/LocationPicker';
 import { Button, Card, Screen, Segmented, T } from '../components/ui';
 import { useT } from '../hooks';
@@ -36,19 +37,21 @@ export default function Onboarding() {
 
   return (
     <Screen>
-      <View style={styles.hero}>
-        <View style={[styles.badge, { backgroundColor: c.primary }]}>
-          <Ionicons
-            name={step === 'welcome' ? 'moon' : step === 'location' ? 'location' : 'notifications'}
-            size={34}
-            color={c.primaryText}
-          />
+      {step === 'welcome' ? (
+        <View style={{ marginTop: 24, marginBottom: 28 }}>
+          <Brand size={72} />
         </View>
-      </View>
+      ) : (
+        <View style={styles.hero}>
+          <View style={[styles.badge, { backgroundColor: c.primary }]}>
+            <Ionicons name={step === 'location' ? 'location' : 'notifications'} size={34} color={c.primaryText} />
+          </View>
+        </View>
+      )}
 
       {step === 'welcome' ? (
         <>
-          <T size={28} weight="700" style={styles.center}>
+          <T size={24} weight="700" style={styles.center}>
             {t('onboarding.welcome')}
           </T>
           <T muted style={[styles.center, { marginTop: 8, marginBottom: 28 }]}>

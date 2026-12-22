@@ -5,6 +5,7 @@ import { ringInfo, type PrayerStatus } from '../lib/prayerWindows';
 import type { DayEvent } from '../lib/types';
 import { useSettings } from '../store/settings';
 import { useTheme } from '../theme';
+import { Countdown } from './Countdown';
 import { ProgressRing } from './ProgressRing';
 import { Card, T } from './ui';
 
@@ -25,7 +26,6 @@ export function NextPrayerCard({ status }: { status: PrayerStatus }) {
   const ring = ringInfo(status);
   const color = ring.endingSoon ? c.warn : c.primary;
   const nextName = prayerLabel(t, next.prayer, next.time);
-  const left = (date: Date) => date.getTime() - now.getTime();
 
   return (
     <Card style={styles.card}>
@@ -36,9 +36,7 @@ export function NextPrayerCard({ status }: { status: PrayerStatus }) {
         <T muted size={15} style={{ marginTop: 4 }}>
           {t(ring.kind === 'current' ? 'today.endsIn' : 'today.beginsIn')}
         </T>
-        <T size={29} weight="700" style={{ color, fontVariant: ['tabular-nums'] }}>
-          {formatCountdown(left(ring.target))}
-        </T>
+        <Countdown to={ring.target} size={29} weight="700" style={{ color, fontVariant: ['tabular-nums'] }} />
       </ProgressRing>
 
       {ring.kind === 'current' ? (
@@ -65,7 +63,7 @@ export function NextPrayerCard({ status }: { status: PrayerStatus }) {
                 {formatTime(next.time)}
               </T>
               <T muted size={14}>
-                {t('today.in')} {formatCountdown(left(next.time), false)}
+                {t('today.in')} {formatCountdown(next.time.getTime() - now.getTime(), false)}
                 {next.tomorrow ? ` · ${t('today.tomorrow')}` : ''}
               </T>
             </View>
