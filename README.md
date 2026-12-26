@@ -3,7 +3,7 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/abdoOmar01/prayer-app/releases/latest"><img src="https://img.shields.io/github/v/release/abdoOmar01/prayer-app?label=release&color=0F5C4D" alt="Latest release"></a>
+  <a href="https://github.com/abdoOmar01/qurrah/releases/latest"><img src="https://img.shields.io/github/v/release/abdoOmar01/qurrah?label=release&color=0F5C4D" alt="Latest release"></a>
   <img src="https://img.shields.io/badge/Android-7.0%2B-0F5C4D" alt="Android 7.0 or newer">
   <img src="https://img.shields.io/badge/languages-English%20%7C%20%D8%A7%D9%84%D8%B9%D8%B1%D8%A8%D9%8A%D8%A9-B8901C" alt="English and Arabic">
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-B8901C" alt="MIT license"></a>
@@ -17,7 +17,7 @@
 A prayer app for Android in English and Arabic: accurate times, the Azan, the Qibla, a prayer tracker and daily adhkar. No account, no ads, and the times work offline.
 
 ## Download
-**[Get the latest APK](https://github.com/abdoOmar01/prayer-app/releases/latest)**
+**[Get the latest APK](https://github.com/abdoOmar01/qurrah/releases/latest)**
 
 1. On your phone, open the link and tap the file ending in `.apk`.
 2. If Android asks, allow your browser to install apps.
