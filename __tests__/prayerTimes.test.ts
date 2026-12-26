@@ -150,7 +150,7 @@ describe('getPrayerStatus when Isha is after midnight', () => {
 });
 
 describe('getPrayerStatus', () => {
-  const ctx: CalcContext = { coords: cases[0].coords, calc: calc('Egyptian') };
+  const ctx: CalcContext = { coords: cases[0].coords, timeZone: cases[0].tz, calc: calc('Egyptian') };
   const day = getDayTimes(new Date(2026, 2, 15), ctx);
   const at = (base: Date, minutes: number) => new Date(base.getTime() + minutes * 60_000);
 

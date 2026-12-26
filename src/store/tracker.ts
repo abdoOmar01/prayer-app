@@ -7,7 +7,7 @@ export type PrayerMark = 'onTime' | 'late' | 'missed';
 export type DayLog = Partial<Record<Prayer, PrayerMark>>;
 
 interface TrackerState {
-  /** Keyed by local date, YYYY-MM-DD. */
+  /** Keyed by the date at the chosen place, YYYY-MM-DD. */
   days: Record<string, DayLog>;
   /** Prayers still to make up (qada). Marking a prayer missed adds one here. */
   qada: Record<Prayer, number>;
@@ -71,6 +71,7 @@ export const useTracker = create<TrackerState>()(
   ),
 );
 
+/** Key for a calendar day (see src/lib/clock.ts). */
 export function dateKey(d: Date): string {
   const m = String(d.getMonth() + 1).padStart(2, '0');
   const day = String(d.getDate()).padStart(2, '0');

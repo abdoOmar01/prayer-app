@@ -1,15 +1,14 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { placeDay } from '../lib/clock';
 import { dateKey } from './tracker';
 
 /** Adhkar counts start over at 3 am, so the ones before sleep survive midnight. */
 const RESET_HOUR = 3;
 
 export function adhkarDay(now: Date): string {
-  const d = new Date(now);
-  d.setHours(d.getHours() - RESET_HOUR);
-  return dateKey(d);
+  return dateKey(placeDay(new Date(now.getTime() - RESET_HOUR * 3600_000)));
 }
 
 interface AdhkarState {
@@ -67,7 +66,7 @@ export const useTasbeeh = create<TasbeehState>()(
       total: 0,
       tap: () =>
         set((s) => {
-          const day = dateKey(new Date());
+          const day = dateKey(placeDay());
           return { count: s.count + 1, day, total: (s.day === day ? s.total : 0) + 1 };
         }),
       setTarget: (target) => set({ target, count: 0 }),

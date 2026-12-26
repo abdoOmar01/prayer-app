@@ -1,6 +1,7 @@
 import type { TFunction } from 'i18next';
 import type { SettingsState } from '../../store/settings';
 import type { DayLog } from '../../store/tracker';
+import { dayAt } from '../clock';
 import { calcContextFor, ramadanActive } from '../context';
 import { minutesKey, toArabicDigits } from '../digits';
 import { addDays, getDayTimes } from '../prayerTimes';
@@ -67,9 +68,10 @@ export function planNotifications(
 
   const minutes = (n: number) => t(minutesKey(n), { n: s.arabicNumerals ? toArabicDigits(String(n)) : n });
 
+  const today = dayAt(now, s.location.timeZone);
   // Start from yesterday: its Isha (or the prompt for it) can fall after midnight.
   for (let i = -1; i <= days; i++) {
-    const day = addDays(now, i);
+    const day = addDays(today, i);
     const ctx = calcContextFor(day, s)!;
     const times = getDayTimes(day, ctx);
     const nextDay = getDayTimes(addDays(day, 1), calcContextFor(addDays(day, 1), s)!);

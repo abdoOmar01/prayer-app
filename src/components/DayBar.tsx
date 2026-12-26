@@ -1,24 +1,26 @@
 import { StyleSheet, View } from 'react-native';
 import { useT } from '../hooks';
 import { formatGregorian } from '../lib/format';
+import { addDays } from '../lib/prayerTimes';
 import { IconButton, nextIcon, prevIcon, T } from './ui';
 
 /** Steps through days. `offset` counts from today: -1 is yesterday. */
 export function DayBar({
-  now,
+  today,
   offset,
   onChange,
   min = -Infinity,
   max = Infinity,
 }: {
-  now: Date;
+  /** Calendar day (see clock.ts). */
+  today: Date;
   offset: number;
   onChange: (offset: number) => void;
   min?: number;
   max?: number;
 }) {
   const t = useT();
-  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + offset);
+  const date = addDays(today, offset);
   const relative = { '-1': 'day.yesterday', '0': 'day.today', '1': 'day.tomorrow' }[String(offset)];
   const short = formatGregorian(date, { weekday: relative ? undefined : 'long', month: 'long', year: undefined });
 

@@ -14,7 +14,7 @@ const t = ((key: string, opts?: Record<string, unknown>) =>
   opts ? `${key}|${Object.values(opts).join(',')}` : key) as unknown as TFunction;
 
 const base: PlanSettings = {
-  location: { latitude: 30.0444, longitude: 31.2357, name: 'Cairo', countryCode: 'EG', source: 'manual', updatedAt: 0 },
+  location: { latitude: 30.0444, longitude: 31.2357, name: 'Cairo', countryCode: 'EG', timeZone: 'Africa/Cairo', source: 'manual', updatedAt: 0 },
   calc: {
     method: 'auto',
     madhab: 'shafi',
@@ -35,8 +35,8 @@ const base: PlanSettings = {
   arabicNumerals: false,
 };
 
-// Thursday 2026-06-18, 00:30 local: every prayer of the day is still ahead.
-const now = new Date(2026, 5, 18, 0, 30);
+// Thursday 2026-06-18, 00:30 in Cairo: every prayer of the day is still ahead.
+const now = new Date('2026-06-17T21:30:00Z');
 
 describe('planNotifications', () => {
   it('schedules five prayers a day for 15 days on Android, in time order', () => {
@@ -127,7 +127,7 @@ describe('planNotifications', () => {
   it("keeps last night's Isha when it falls after midnight", () => {
     // Far enough west of the device's time zone that Isha comes after its midnight.
     const longitude = -now.getTimezoneOffset() / 4 - 55;
-    const s = { ...base, location: { ...base.location!, latitude: 45, longitude }, trackerPrompt: true };
+    const s = { ...base, location: { ...base.location!, latitude: 45, longitude, timeZone: undefined }, trackerPrompt: true };
     const justAfterMidnight = new Date(2026, 5, 18, 0, 5);
     const plan = planNotifications(justAfterMidnight, s, 'android', t);
     expect(plan.find((n) => n.data.event === 'isha')).toMatchObject({ id: '20260617-isha' });

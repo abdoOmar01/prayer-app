@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { AppState } from 'react-native';
 import { useIsFocused } from 'expo-router';
 import { useTranslation } from 'react-i18next';
+import { dayAt } from './lib/clock';
 import { calcContextFor, ramadanActive } from './lib/context';
 import { toHijri } from './lib/hijri';
 import { getPrayerStatus } from './lib/prayerWindows';
@@ -49,12 +50,13 @@ export function useCalcSettings() {
 export function usePrayerStatus(now: Date) {
   const s = useCalcSettings();
   return useMemo(() => {
-    const ctx = calcContextFor(now, s);
+    const today = dayAt(now, s.location?.timeZone);
+    const ctx = calcContextFor(today, s);
     if (!ctx) return null;
     return {
       ...getPrayerStatus(now, ctx),
-      hijri: toHijri(now, s.hijriOffset),
-      ramadan: ramadanActive(now, s),
+      hijri: toHijri(today, s.hijriOffset),
+      ramadan: ramadanActive(today, s),
     };
   }, [now, s]);
 }

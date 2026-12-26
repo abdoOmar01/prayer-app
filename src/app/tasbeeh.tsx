@@ -5,6 +5,7 @@ import { Button, IconButton, nextIcon, prevIcon, Screen, Segmented, T } from '..
 import { useT } from '../hooks';
 import { num } from '../lib/format';
 import { useTasbeeh } from '../store/adhkar';
+import { placeDay } from '../lib/clock';
 import { dateKey } from '../store/tracker';
 import { fonts, useTheme } from '../theme';
 
@@ -48,7 +49,7 @@ export default function TasbeehScreen() {
       </Pressable>
       <View style={styles.footer}>
         <T muted>
-          {t('adhkar.total')}: {num(day === dateKey(new Date()) ? total : 0)}
+          {t('adhkar.total')}: {num(day === dateKey(placeDay()) ? total : 0)}
         </T>
         <Button title={t('adhkar.reset')} icon="refresh" variant="secondary" onPress={reset} />
       </View>

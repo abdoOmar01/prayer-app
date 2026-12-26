@@ -64,7 +64,7 @@ export function tabularHijri(date: Date): HijriDate {
 }
 
 /**
- * Hijri date for the local calendar day of `date`, shifted by `offsetDays`
+ * Hijri date for a calendar day (see clock.ts), shifted by `offsetDays`
  * (the user's moon-sighting adjustment, usually -2..2).
  */
 export function toHijri(date: Date, offsetDays = 0, forceTabular = false): HijriDate {

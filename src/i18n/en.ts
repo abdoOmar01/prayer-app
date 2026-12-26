@@ -61,6 +61,7 @@ const en = {
       sunset: 'Sun is setting: avoid voluntary prayer until {{time}}',
     },
     timetable: 'Monthly timetable',
+    localTime: '{{time}} there now',
     noLocation: 'Set your location to see prayer times',
     notificationsOff: 'Notifications are off, so the Azan will not play. Tap to turn them on.',
     exactOff: 'The Azan may be late. Tap to allow exact alarms.',

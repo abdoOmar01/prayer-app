@@ -1,6 +1,6 @@
 import * as Location from 'expo-location';
 import { useSettings, type SavedLocation } from '../store/settings';
-import { cityLabel, nearestCity } from './cities';
+import { cityLabel, nearestCity, timeZoneNear } from './cities';
 import { distanceKm } from './geo';
 
 async function describe(latitude: number, longitude: number) {
@@ -83,5 +83,13 @@ export async function geocodePlace(query: string): Promise<SavedLocation | null>
   const [hit] = await Location.geocodeAsync(q);
   if (!hit) return null;
   const { countryCode } = await describe(hit.latitude, hit.longitude);
-  return { latitude: hit.latitude, longitude: hit.longitude, name: q, countryCode, source: 'manual', updatedAt: Date.now() };
+  return {
+    latitude: hit.latitude,
+    longitude: hit.longitude,
+    name: q,
+    countryCode,
+    timeZone: timeZoneNear(hit, countryCode),
+    source: 'manual',
+    updatedAt: Date.now(),
+  };
 }

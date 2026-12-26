@@ -1,7 +1,7 @@
 import { distanceKm } from './geo';
 
 /** Row in src/data/cities.json (built by scripts/gen-cities.mjs from GeoNames data). */
-type CityRow = [en: string, ar: string | 0, country: string, lat: number, lon: number, other?: string];
+type CityRow = [en: string, ar: string | 0, country: string, lat: number, lon: number, timeZone: number, other?: string];
 
 export interface City {
   /** Stable enough for a list key. */
@@ -11,10 +11,12 @@ export interface City {
   countryCode: string;
   latitude: number;
   longitude: number;
+  timeZone: string;
 }
 
 interface CityData {
   countries: Record<string, string[]>;
+  timeZones: string[];
   cities: CityRow[];
 }
 
@@ -46,15 +48,15 @@ export function foldName(s: string): string {
 }
 
 function searchKeys(): string[][] {
-  keys ??= load().cities.map(([en, ar, , , , other]) =>
+  keys ??= load().cities.map(([en, ar, , , , , other]) =>
     [en, ar, other].filter((n): n is string => !!n).map(foldName),
   );
   return keys;
 }
 
 function toCity(index: number, language: 'en' | 'ar'): City {
-  const { cities, countries } = load();
-  const [en, ar, code, latitude, longitude] = cities[index];
+  const { cities, countries, timeZones } = load();
+  const [en, ar, code, latitude, longitude, zone] = cities[index];
   const [countryEn, countryAr] = countries[code];
   return {
     id: `${code}-${latitude}-${longitude}`,
@@ -63,6 +65,7 @@ function toCity(index: number, language: 'en' | 'ar'): City {
     countryCode: code,
     latitude,
     longitude,
+    timeZone: timeZones[zone],
   };
 }
 
@@ -98,6 +101,29 @@ export function nearestCity(
     if (km < bestKm) [best, bestKm] = [i, km];
   });
   return best < 0 ? null : toCity(best, language);
+}
+
+/** Time zone of the closest listed city, in the same country if there is one. Undefined far from any city. */
+export function timeZoneNear(
+  at: { latitude: number; longitude: number },
+  countryCode: string | null,
+  maxKm = 1000,
+): string | undefined {
+  const { cities, timeZones } = load();
+  let zone: number | undefined;
+  let bestKm = maxKm;
+  let sameCountry = false;
+  for (const [, , country, latitude, longitude, z] of cities) {
+    const same = country === countryCode;
+    if (sameCountry && !same) continue;
+    const km = distanceKm(at, { latitude, longitude });
+    if (km < bestKm || (same && !sameCountry && km < maxKm)) {
+      zone = z;
+      bestKm = km;
+      sameCountry = same;
+    }
+  }
+  return zone === undefined ? undefined : timeZones[zone];
 }
 
 export const cityLabel = (c: City, language: 'en' | 'ar') =>

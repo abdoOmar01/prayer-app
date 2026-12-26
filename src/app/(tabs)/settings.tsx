@@ -7,6 +7,7 @@ import { Brand } from '../../components/Brand';
 import { PickerModal } from '../../components/PickerModal';
 import { Button, Card, Row, Screen, SectionTitle, Segmented, Stepper, T, ToggleRow } from '../../components/ui';
 import { useT } from '../../hooks';
+import { placeDay } from '../../lib/clock';
 import { formatHijri, formatMinutes, num } from '../../lib/format';
 import { toHijri } from '../../lib/hijri';
 import { resolveMethod } from '../../lib/prayerTimes';
@@ -215,7 +216,7 @@ export default function SettingsScreen() {
       <Card>
         <Row
           label={t('settings.hijriOffset')}
-          hint={formatHijri(toHijri(new Date(), s.hijriOffset))}
+          hint={formatHijri(toHijri(placeDay(), s.hijriOffset))}
           right={
             <Stepper
               label={t('settings.hijriOffset')}

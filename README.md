@@ -72,7 +72,6 @@ Qurrah has no account, ads or analytics, and no server of its own. Your settings
 - [ ] Run the tests on every pull request
 
 **Later**
-- [ ] Show times in the chosen city's time zone (they follow the phone's clock today)
 - [ ] A home screen widget with the next prayer
 - [ ] More Azan voices
 - [ ] A smaller download
@@ -85,7 +84,7 @@ Built with Expo (SDK 58) and React Native.
 ## Project layout
 ```
 src/app/              screens (Expo Router): (tabs)/, onboarding, location, timetable, adhkar/[category], tasbeeh
-src/lib/              compass, prayerTimes, prayerWindows, hijri, methodByCountry, format, location, cities, audio, sounds
+src/lib/              compass, clock (the chosen place's time zone), prayerTimes, prayerWindows, hijri, methodByCountry, format, location, cities, audio, sounds
 src/lib/notifications plan (what to schedule; pure + tested), scheduler, channels, handler, background task
 src/store/            settings, tracker, adhkar + tasbeeh counts (zustand, persisted to AsyncStorage)
 src/i18n/             en.ts, ar.ts
