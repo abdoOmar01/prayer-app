@@ -3,6 +3,7 @@ import { router } from 'expo-router';
 import { Card, Row, Screen, T } from '../../components/ui';
 import { useMinute, usePrayerStatus, useT } from '../../hooks';
 import { ADHKAR, adhkarAfter, adhkarKey, CATEGORY_ICONS, type AdhkarCategory } from '../../data/adhkar';
+import { placeTime } from '../../lib/clock';
 import { num } from '../../lib/format';
 import type { IconName } from '../../components/ui';
 import { countsOn, useAdhkar } from '../../store/adhkar';
@@ -12,7 +13,7 @@ export default function AdhkarScreen() {
   const t = useT();
   const c = useTheme();
   const now = useMinute();
-  const hour = now.getHours();
+  const hour = placeTime(now).hour;
   const counts = useAdhkar(countsOn(now));
   const prayer = usePrayerStatus(now)?.current?.prayer ?? 'fajr';
   /** How many of a list are finished today; after-prayer adhkar count for the current prayer. */

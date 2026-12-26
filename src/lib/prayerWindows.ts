@@ -1,3 +1,4 @@
+import { dayAt } from './clock';
 import { addDays, getDayTimes, type CalcContext } from './prayerTimes';
 import type { DayTimes, Prayer } from './types';
 
@@ -69,9 +70,10 @@ export function forbiddenPeriods(day: DayTimes): ForbiddenPeriod[] {
 const within = (t: number, start: Date, end: Date) => t >= start.getTime() && t < end.getTime();
 
 export function getPrayerStatus(now: Date, ctx: CalcContext): PrayerStatus {
-  const today = getDayTimes(now, ctx);
-  const yesterday = getDayTimes(addDays(now, -1), ctx);
-  const tomorrow = getDayTimes(addDays(now, 1), ctx);
+  const day = dayAt(now, ctx.timeZone);
+  const today = getDayTimes(day, ctx);
+  const yesterday = getDayTimes(addDays(day, -1), ctx);
+  const tomorrow = getDayTimes(addDays(day, 1), ctx);
   const t = now.getTime();
 
   const windows = [

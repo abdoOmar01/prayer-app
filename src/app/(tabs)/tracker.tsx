@@ -9,6 +9,7 @@ import { prayerLabel } from '../../components/NextPrayerCard';
 import { MARK_ICON } from '../../components/PrayerRow';
 import { Button, Card, IconButton, Screen, SectionTitle, T } from '../../components/ui';
 import { useCalcSettings, useMinute, useT } from '../../hooks';
+import { dayAt } from '../../lib/clock';
 import { calcContextFor } from '../../lib/context';
 import { formatGregorian, formatPercent, num } from '../../lib/format';
 import { addDays, getDayTimes } from '../../lib/prayerTimes';
@@ -20,10 +21,10 @@ import { useTheme, type Theme } from '../../theme';
 const markColor = (c: Theme, m?: PrayerMark) =>
   m === 'onTime' ? c.success : m === 'late' ? c.warn : m === 'missed' ? c.danger : c.ring;
 
-/** Whole days from `now` to a YYYY-MM-DD key: 0 is today, -1 yesterday. */
-function offsetOf(key: string, now: Date): number {
+/** Whole days from `today` to a YYYY-MM-DD key: 0 is today, -1 yesterday. */
+function offsetOf(key: string, today: Date): number {
   const [y, m, d] = key.split('-').map(Number);
-  const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(now.getFullYear(), now.getMonth(), now.getDate())) / 86_400_000);
+  const days = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(today.getFullYear(), today.getMonth(), today.getDate())) / 86_400_000);
   return Number.isFinite(days) ? Math.min(0, days) : 0;
 }
 
@@ -33,6 +34,7 @@ export default function TrackerScreen() {
   const now = useMinute();
   useSettings((s) => s.language + String(s.arabicNumerals));
   const calcSettings = useCalcSettings();
+  const today = dayAt(now, calcSettings.location?.timeZone);
   const days = useTracker((s) => s.days);
   const qada = useTracker((s) => s.qada);
   const cycle = useTracker((s) => s.cycle);
@@ -42,20 +44,20 @@ export default function TrackerScreen() {
 
   // The "Did you pray …?" notification opens the day it asked about.
   const { day: linkedDay } = useLocalSearchParams<{ day?: string }>();
-  const [offset, setOffset] = useState(() => (linkedDay ? offsetOf(linkedDay, now) : 0));
+  const [offset, setOffset] = useState(() => (linkedDay ? offsetOf(linkedDay, today) : 0));
   const [seenDay, setSeenDay] = useState(linkedDay);
   if (linkedDay !== seenDay) {
     setSeenDay(linkedDay);
-    if (linkedDay) setOffset(offsetOf(linkedDay, now));
+    if (linkedDay) setOffset(offsetOf(linkedDay, today));
   }
 
-  const shownDay = addDays(now, offset);
+  const shownDay = addDays(today, offset);
   const shownKey = dateKey(shownDay);
   const shown = days[shownKey] ?? {};
   const ctx = calcContextFor(shownDay, calcSettings);
   const times = ctx && getDayTimes(shownDay, ctx);
 
-  const daysUpTo = (last: number, n: number) => Array.from({ length: n }, (_, i) => addDays(now, last - (n - 1 - i)));
+  const daysUpTo = (last: number, n: number) => Array.from({ length: n }, (_, i) => addDays(today, last - (n - 1 - i)));
   const week = daysUpTo(0, 7);
   const month = daysUpTo(0, 30);
   // The grid follows the chosen day once it's more than a week back.
@@ -65,7 +67,7 @@ export default function TrackerScreen() {
     list.some((d) => Object.keys(days[dateKey(d)] ?? {}).length > 0)
       ? formatPercent(Math.round((list.reduce((n, d) => n + prayedCount(days[dateKey(d)]), 0) / (list.length * 5)) * 100))
       : '—';
-  const streak = currentStreak(days, now);
+  const streak = currentStreak(days, today);
   const owed = PRAYERS.reduce((n, p) => n + qada[p], 0);
 
   return (
@@ -75,7 +77,7 @@ export default function TrackerScreen() {
       </T>
 
       <Card>
-        <DayBar now={now} offset={offset} onChange={setOffset} max={0} />
+        <DayBar today={today} offset={offset} onChange={setOffset} max={0} />
         <View style={styles.dayRow}>
           {PRAYERS.map((p) => {
             const m = shown[p];
@@ -143,7 +145,7 @@ export default function TrackerScreen() {
             return (
               <Pressable
                 key={key}
-                onPress={() => setOffset(offsetOf(key, now))}
+                onPress={() => setOffset(offsetOf(key, today))}
                 accessibilityRole="button"
                 accessibilityState={{ selected }}
                 accessibilityLabel={formatGregorian(d, { year: undefined })}

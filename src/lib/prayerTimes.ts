@@ -14,6 +14,8 @@ export interface CalcContext {
   calc: CalcSettings;
   /** Used when calc.method is 'auto'. */
   countryCode?: string | null;
+  /** Time zone that decides which day it is; the phone's if not set. */
+  timeZone?: string;
   /** Umm al-Qura delays Isha to 120 min after Maghrib during Ramadan. */
   ramadan?: boolean;
 }
@@ -44,7 +46,7 @@ function buildParams(ctx: CalcContext) {
   return { params, coords };
 }
 
-/** Prayer times for the calendar day of `date` in the device's time zone. */
+/** Prayer times for a calendar day (see clock.ts). */
 export function getDayTimes(date: Date, ctx: CalcContext): DayTimes {
   const { params, coords } = buildParams(ctx);
   const day = new Date(date.getFullYear(), date.getMonth(), date.getDate());

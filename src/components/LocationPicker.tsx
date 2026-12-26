@@ -53,6 +53,7 @@ export function LocationPicker({ onPicked }: { onPicked: (loc: SavedLocation) =>
       longitude: city.longitude,
       name: cityLabel(city, language),
       countryCode: city.countryCode,
+      timeZone: city.timeZone,
       source: 'manual',
       updatedAt: Date.now(),
     });

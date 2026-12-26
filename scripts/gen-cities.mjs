@@ -6,8 +6,8 @@
  * The input is GeoNames data (https://www.geonames.org, CC BY 4.0) as packaged by
  * the Python library geonamescache: geonamescache/data/cities15000.json in its wheel
  * on PyPI. Output: cities ordered by population as
- * [English name, Arabic name or 0, country code, latitude, longitude, other spelling?],
- * plus [English, Arabic] country names.
+ * [English name, Arabic name or 0, country code, latitude, longitude, time zone, other spelling?],
+ * plus [English, Arabic] country names and the time zones, which cities refer to by position.
  */
 import { readFileSync, writeFileSync } from 'node:fs';
 
@@ -46,6 +46,9 @@ function arabicName(names, country) {
 /** "Al Manşūrah" → "Al Mansurah": GeoNames' scholarly spellings are hard to read in Arab countries. */
 const plain = (name) => name.normalize('NFD').replace(/[\u0300-\u036f‘’]/g, '');
 
+/** Zones renamed since 2020. Older phones only know the old name, and newer ones still accept it. */
+const OLD_ZONE_NAMES = { 'Europe/Kyiv': 'Europe/Kiev', 'America/Nuuk': 'America/Godthab', 'Pacific/Kanton': 'Pacific/Enderbury' };
+
 const near = (a, b) => Math.abs(a[3] - b[3]) < 0.15 && Math.abs(a[4] - b[4]) < 0.15;
 
 const round = (n) => Math.round(n * 1000) / 1000;
@@ -60,6 +63,7 @@ const cities = Object.values(JSON.parse(readFileSync(input, 'utf8')))
       c.countrycode,
       round(c.latitude),
       round(c.longitude),
+      OLD_ZONE_NAMES[c.timezone] ?? c.timezone,
     ];
     return fix.other ? [...row, fix.other] : row;
   })
@@ -72,9 +76,10 @@ const countries = Object.fromEntries(
   [...new Set(cities.map((c) => c[2]))].sort().map((code) => [code, [en.of(code), ar.of(code)]]),
 );
 
-const lines = cities.map((c) => JSON.stringify(c)).join(',\n');
+const timeZones = [...new Set(cities.map((c) => c[5]))].sort();
+const lines = cities.map((c) => JSON.stringify(c.with(5, timeZones.indexOf(c[5])))).join(',\n');
 writeFileSync(
   new URL('../src/data/cities.json', import.meta.url),
-  `{"countries":${JSON.stringify(countries)},\n"cities":[\n${lines}\n]}\n`,
+  `{"countries":${JSON.stringify(countries)},\n"timeZones":${JSON.stringify(timeZones)},\n"cities":[\n${lines}\n]}\n`,
 );
 console.log(`${cities.length} cities, ${cities.filter((c) => c[1]).length} with an Arabic name`);

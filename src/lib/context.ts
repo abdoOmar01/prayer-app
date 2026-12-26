@@ -10,12 +10,13 @@ export function ramadanActive(date: Date, s: Pick<S, 'ramadan' | 'hijriOffset'>)
   return isRamadan(toHijri(date, s.hijriOffset));
 }
 
-/** Calculation context for a given day, or null if no location is set. */
+/** Calculation context for a calendar day (see clock.ts), or null if no location is set. */
 export function calcContextFor(date: Date, s: S): CalcContext | null {
   if (!s.location) return null;
   return {
     coords: { latitude: s.location.latitude, longitude: s.location.longitude },
     countryCode: s.location.countryCode,
+    timeZone: s.location.timeZone,
     calc: s.calc,
     ramadan: ramadanActive(date, s),
   };

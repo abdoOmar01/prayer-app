@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { useT } from '../hooks';
+import { placeDay } from '../lib/clock';
 import { formatCountdown, formatTime } from '../lib/format';
 import { ringInfo, type PrayerStatus } from '../lib/prayerWindows';
 import type { DayEvent } from '../lib/types';
@@ -9,8 +10,8 @@ import { Countdown } from './Countdown';
 import { ProgressRing } from './ProgressRing';
 import { Card, T } from './ui';
 
-export function prayerLabel(t: (k: string) => string, event: DayEvent, date: Date) {
-  return t(event === 'dhuhr' && date.getDay() === 5 ? 'prayers.jumuah' : `prayers.${event}`);
+export function prayerLabel(t: (k: string) => string, event: DayEvent, day: Date) {
+  return t(event === 'dhuhr' && day.getDay() === 5 ? 'prayers.jumuah' : `prayers.${event}`);
 }
 
 /**
@@ -25,13 +26,13 @@ export function NextPrayerCard({ status }: { status: PrayerStatus }) {
   const { now, next } = status;
   const ring = ringInfo(status);
   const color = ring.endingSoon ? c.warn : c.primary;
-  const nextName = prayerLabel(t, next.prayer, next.time);
+  const nextName = prayerLabel(t, next.prayer, placeDay(next.time));
 
   return (
     <Card style={styles.card}>
       <ProgressRing size={236} stroke={12} progress={ring.progress} color={color} track={c.ring}>
         <T size={26} weight="700">
-          {ring.kind === 'current' ? prayerLabel(t, ring.window.prayer, ring.window.start) : nextName}
+          {ring.kind === 'current' ? prayerLabel(t, ring.window.prayer, placeDay(ring.window.start)) : nextName}
         </T>
         <T muted size={15} style={{ marginTop: 4 }}>
           {t(ring.kind === 'current' ? 'today.endsIn' : 'today.beginsIn')}

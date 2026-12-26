@@ -4,6 +4,7 @@ import { useRef, useState } from 'react';
 import { ScrollView, StyleSheet, View, type ScrollViewInstance } from 'react-native';
 import { Button, IconButton, nextIcon, prevIcon, Screen, T } from '../components/ui';
 import { useCalcSettings, useT } from '../hooks';
+import { placeDay } from '../lib/clock';
 import { calcContextFor } from '../lib/context';
 import { formatGregorian, formatHijri, formatTime, num } from '../lib/format';
 import { toHijri } from '../lib/hijri';
@@ -44,13 +45,12 @@ export default function TimetableScreen() {
   const list = useRef<ScrollViewInstance>(null);
   const [exporting, setExporting] = useState(false);
 
-  const now = new Date();
-  const month = new Date(now.getFullYear(), now.getMonth() + offset, 1);
+  const today = placeDay();
+  const month = new Date(today.getFullYear(), today.getMonth() + offset, 1);
   const monthStart = month.getTime();
 
   const rows = buildRows(monthStart, s);
 
-  const isToday = (d: Date) => d.toDateString() === now.toDateString();
   const monthTitle = formatGregorian(month, { weekday: undefined, day: undefined });
   const hijriSpan = rows.length
     ? `${rows[0].hijriLabel} – ${rows[rows.length - 1].hijriLabel}`
@@ -123,14 +123,14 @@ export default function TimetableScreen() {
       </View>
       <ScrollView ref={list} key={monthStart} style={{ flex: 1 }}>
         {rows.map((r) => {
-          const today = isToday(r.date);
-          const color = today ? { color: c.primaryText } : {};
+          const isToday = r.date.toDateString() === today.toDateString();
+          const color = isToday ? { color: c.primaryText } : {};
           return (
             <View
               key={r.date.getTime()}
               // Open on today instead of the 1st.
               onLayout={
-                today
+                isToday
                   ? (e) => list.current?.scrollTo({ y: Math.max(0, e.nativeEvent.layout.y - 120), animated: false })
                   : undefined
               }
@@ -138,16 +138,16 @@ export default function TimetableScreen() {
                 styles.row,
                 { borderColor: c.border },
                 r.date.getDay() === 5 && { backgroundColor: c.cardAlt },
-                today && { backgroundColor: c.primary },
+                isToday && { backgroundColor: c.primary },
               ]}
             >
               {cell(
                 'date',
                 formatGregorian(r.date, { weekday: 'short', month: undefined, year: undefined }),
                 [styles.date, color],
-                today ? '700' : '400',
+                isToday ? '700' : '400',
               )}
-              {cell('hijri', num(r.hijriDay), [styles.hijri, today ? color : { color: c.muted }])}
+              {cell('hijri', num(r.hijriDay), [styles.hijri, isToday ? color : { color: c.muted }])}
               {DAY_EVENTS.map((e) => cell(e, formatTime(r.times[e], { short: true }), color))}
             </View>
           );

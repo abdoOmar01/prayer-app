@@ -8,6 +8,7 @@ import { NextPrayerCard } from '../../components/NextPrayerCard';
 import { PrayerRow } from '../../components/PrayerRow';
 import { Button, Card, nextIcon, Screen, T, type IconName } from '../../components/ui';
 import { useCalcSettings, useMinute, usePrayerStatus, useT } from '../../hooks';
+import { differsFromPhone } from '../../lib/clock';
 import { calcContextFor } from '../../lib/context';
 import { formatGregorian, formatHijri, formatTime, num } from '../../lib/format';
 import { useAlertPermissions } from '../../lib/notifications/usePermissions';
@@ -47,7 +48,7 @@ export default function TodayScreen() {
   const { today, current, next, forbidden, hijri, ramadan } = status;
   const nightTimes = now < today.fajr ? status.yesterday : today;
 
-  const shownDay = addDays(now, offset);
+  const shownDay = addDays(today.date, offset);
   const shown = getDayTimes(shownDay, calcContextFor(shownDay, calcSettings)!);
 
   const rowState = (event: (typeof DAY_EVENTS)[number], time: Date) => {
@@ -73,7 +74,7 @@ export default function TodayScreen() {
             {formatHijri(hijri)}
           </T>
           <T muted size={14}>
-            {formatGregorian(now)}
+            {formatGregorian(today.date)}
           </T>
         </View>
       </View>
@@ -88,6 +89,11 @@ export default function TodayScreen() {
         <T size={14} style={{ color: c.primary }} numberOfLines={1}>
           {location.name}
         </T>
+        {differsFromPhone(now) ? (
+          <T muted size={14} numberOfLines={1}>
+            · {t('today.localTime', { time: formatTime(now) })}
+          </T>
+        ) : null}
       </Pressable>
 
       {alertsOn && !permissions.notifications ? (
@@ -138,7 +144,7 @@ export default function TodayScreen() {
 
       <Card style={{ paddingVertical: 6, paddingHorizontal: 8 }}>
         <View style={{ paddingVertical: 8, paddingHorizontal: 6 }}>
-          <DayBar now={now} offset={offset} onChange={setOffset} min={-MAX_DAYS} max={MAX_DAYS} />
+          <DayBar today={today.date} offset={offset} onChange={setOffset} min={-MAX_DAYS} max={MAX_DAYS} />
         </View>
         {DAY_EVENTS.map((event) => (
           <PrayerRow

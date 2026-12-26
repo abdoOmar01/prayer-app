@@ -15,9 +15,11 @@ import { useEffect, useState } from 'react';
 import { AppState } from 'react-native';
 import { AzanOverlay } from '../components/AzanOverlay';
 import { useT } from '../hooks';
+import { placeDay } from '../lib/clock';
 import { refreshGpsLocation } from '../lib/location';
 import { handleNotificationTaps, installNotificationHandlers } from '../lib/notifications/handler';
 import { cancelTrackerPrompt, rescheduleAll } from '../lib/notifications/scheduler';
+import { addDays } from '../lib/prayerTimes';
 import { PRAYERS } from '../lib/types';
 import { useSettings } from '../store/settings';
 import { dateKey, useTracker } from '../store/tracker';
@@ -92,10 +94,8 @@ export default function RootLayout() {
     // reschedule then keeps it out (and brings it back if the mark is cleared).
     const unsubscribeTracker = useTracker.subscribe((next, prev) => {
       if (next.days === prev.days) return;
-      const today = new Date();
-      const yesterday = new Date(today);
-      yesterday.setDate(today.getDate() - 1);
-      for (const key of [dateKey(yesterday), dateKey(today)]) {
+      const today = placeDay();
+      for (const key of [dateKey(addDays(today, -1)), dateKey(today)]) {
         for (const p of PRAYERS) {
           if (next.days[key]?.[p] && !prev.days[key]?.[p]) void cancelTrackerPrompt(key, p);
         }

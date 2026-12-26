@@ -1,5 +1,6 @@
 import i18n from '../i18n';
 import { useSettings } from '../store/settings';
+import { placeTime } from './clock';
 import { minutesKey, toArabicDigits } from './digits';
 import { HIJRI_MONTH_KEYS, type HijriDate } from './hijri';
 import { splitDuration } from './prayerWindows';
@@ -13,11 +14,11 @@ export const num = (n: number | string) => localizeDigits(String(n));
 /** Percentage with the matching sign: "26%" / "٢٦٪". */
 export const formatPercent = (n: number) => num(n) + (useSettings.getState().arabicNumerals ? '٪' : '%');
 
-/** Clock time, e.g. "4:39 AM" / "04:39" / "٤:٣٩ ص". `short` leaves out AM/PM, for tight tables. */
+/** Clock time at the chosen place, e.g. "4:39 AM" / "04:39" / "٤:٣٩ ص". `short` leaves out AM/PM, for tight tables. */
 export function formatTime(date: Date, { short = false } = {}): string {
   const format = useSettings.getState().timeFormat;
-  const h = date.getHours();
-  const m = String(date.getMinutes()).padStart(2, '0');
+  const { hour: h, minute } = placeTime(date);
+  const m = String(minute).padStart(2, '0');
   const s =
     format === '24h'
       ? `${String(h).padStart(2, '0')}:${m}`
@@ -54,6 +55,7 @@ function dateFormatter(opts: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
   return f;
 }
 
+/** A calendar day (see clock.ts), e.g. "Tuesday, 20 October 2026". */
 export function formatGregorian(date: Date, opts: Intl.DateTimeFormatOptions = {}): string {
   try {
     const f = dateFormatter({ weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', ...opts });

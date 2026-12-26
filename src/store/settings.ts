@@ -2,6 +2,7 @@ import AsyncStorage from '@react-native-async-storage/async-storage';
 import { getLocales } from 'expo-localization';
 import { create } from 'zustand';
 import { createJSONStorage, persist } from 'zustand/middleware';
+import { timeZoneNear } from '../lib/cities';
 import type { CalcSettings, DayEvent, Prayer } from '../lib/types';
 
 export type Language = 'en' | 'ar';
@@ -15,6 +16,8 @@ export interface SavedLocation {
   longitude: number;
   name: string;
   countryCode: string | null;
+  /** Set for a place chosen by hand, which can be far from the phone. Without it, the phone's own time zone is used. */
+  timeZone?: string;
   source: 'gps' | 'manual';
   updatedAt: number;
 }
@@ -60,10 +63,17 @@ export interface SettingsState {
 const deviceLanguage = (): Language =>
   getLocales()[0]?.languageCode === 'ar' ? 'ar' : 'en';
 
-/** v1 → v2: the placeholder Azan voice was replaced by a real recording. */
+/**
+ * v1 → v2: the placeholder Azan voice was replaced by a real recording.
+ * v2 → v3: a place chosen by hand has its time zone.
+ */
 export function migrateSettings(persisted: unknown, version: number): SettingsState {
-  const s = persisted as SettingsState;
-  return version < 2 && s.voice === 'voice1' ? { ...s, voice: 'azeez' } : s;
+  let s = persisted as SettingsState;
+  if (version < 2 && s.voice === 'voice1') s = { ...s, voice: 'azeez' };
+  if (version < 3 && s.location?.source === 'manual') {
+    s = { ...s, location: { ...s.location, timeZone: timeZoneNear(s.location, s.location.countryCode) } };
+  }
+  return s;
 }
 
 export const useSettings = create<SettingsState>()(
@@ -106,7 +116,7 @@ export const useSettings = create<SettingsState>()(
     }),
     {
       name: 'settings',
-      version: 2,
+      version: 3,
       migrate: migrateSettings,
       storage: createJSONStorage(() => AsyncStorage),
     },

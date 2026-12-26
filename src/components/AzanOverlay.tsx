@@ -2,6 +2,7 @@ import Ionicons from '@expo/vector-icons/Ionicons';
 import { Modal, StyleSheet, Text, View } from 'react-native';
 import { useT } from '../hooks';
 import { useAzan } from '../lib/audio';
+import { placeDay } from '../lib/clock';
 import { fonts, useTheme } from '../theme';
 import { prayerLabel } from './NextPrayerCard';
 import { Button, T } from './ui';
@@ -22,7 +23,7 @@ export function AzanOverlay() {
             <>
               <Ionicons name="moon" size={36} color={c.accent} style={{ alignSelf: 'center' }} />
               <T size={24} weight="700" style={{ textAlign: 'center', marginTop: 8 }}>
-                {t('azan.playing', { prayer: prayerLabel(t, active.event, new Date()) })}
+                {t('azan.playing', { prayer: prayerLabel(t, active.event, placeDay()) })}
               </T>
               {active.playing ? (
                 <Button title={t('common.stop')} icon="stop" onPress={stop} style={{ marginTop: 20 }} />
