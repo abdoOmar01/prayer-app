@@ -1,0 +1,86 @@
+# Builds a signed Android APK and publishes it as a GitHub release.
+#
+# To release: raise "version" in app.json, merge to main, then on GitHub open
+# Actions > Release > Run workflow. The tag and release are named v<version>.
+#
+# Needs the repository secret EXPO_TOKEN (an access token from expo.dev >
+# Account settings > Access tokens). The build runs on GitHub's machine, but
+# signs with the key stored on Expo, so the APK updates copies installed from
+# earlier Expo builds.
+name: Release
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write # to create the tag and the release
+
+concurrency:
+  group: release
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - name: Check that this can be released
+        id: version
+        env:
+          HAS_TOKEN: ${{ secrets.EXPO_TOKEN != '' }}
+        run: |
+          fail() { echo "::error::$1"; exit 1; }
+          [ "$GITHUB_REF" = refs/heads/main ] || fail "Releases are built from main only."
+          [ "$HAS_TOKEN" = true ] || fail "Add the repository secret EXPO_TOKEN first (see the top of release.yml)."
+          version=$(jq -r .expo.version app.json)
+          [[ $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]] || fail "The version in app.json should look like 1.2.3, not '$version'."
+          tags=$(git ls-remote --tags origin "refs/tags/v$version")
+          [ -z "$tags" ] || fail "v$version is already released. Raise \"version\" in app.json."
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "apk=qurrah-v$version.apk" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run typecheck
+      - run: npm run lint
+
+      - name: Build the APK
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          APK: ${{ steps.version.outputs.apk }}
+        run: |
+          export JAVA_HOME="$JAVA_HOME_17_X64"
+          npx --yes eas-cli@28.5.0 build --platform android --profile release --local --non-interactive --output "$APK"
+
+      - name: Check the APK
+        env:
+          VERSION: ${{ steps.version.outputs.version }}
+          APK: ${{ steps.version.outputs.apk }}
+        run: |
+          tools=$(find "$ANDROID_HOME/build-tools" -mindepth 1 -maxdepth 1 | sort -V | tail -1)
+          "$tools/apksigner" verify --print-certs "$APK" | tee certs.txt
+          if grep -q 'CN=Android Debug' certs.txt; then
+            echo "::error::The APK is signed with a debug key."; exit 1
+          fi
+          package=$("$tools/aapt2" dump badging "$APK" | grep '^package:')
+          echo "$package"
+          id=$(jq -r .expo.android.package app.json)
+          [[ $package == *"name='$id'"* && $package == *"versionName='$VERSION'"* ]] || {
+            echo "::error::Expected $id $VERSION."; exit 1
+          }
+          sha256sum "$APK" > "$APK.sha256"
+
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ steps.version.outputs.version }}
+          APK: ${{ steps.version.outputs.apk }}
+        run: gh release create "v$VERSION" "$APK" "$APK.sha256" --target "$GITHUB_SHA" --title "Qurrah $VERSION" --generate-notes
